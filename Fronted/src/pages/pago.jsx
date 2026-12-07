@@ -2,14 +2,10 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/image.png";
 import { API_URL } from "../config";
-import {
-  ALL_EXTRAS, FRAPPES_NAMES, LECHE_ALMENDRAS, CAJA, VASO, DOM, calcBowlPrice,
-} from "../data/menuData";
-
-// Precio de cada adicional derivado de la misma fuente que usa menu.jsx,
-// para que nunca queden desincronizados (bug: productos nuevos cobrándose $0).
-const CAFETERIA_PRECIOS = Object.fromEntries(ALL_EXTRAS.map((it) => [it.name, it.price]));
-const FRAPPES_NOMBRES = FRAPPES_NAMES;
+import { useMenu } from "../data/menuData";
+import { MENU_VACIO, calcBowlPrice } from "../data/precios";
+import { almacenLocal, almacenSesion } from "../data/almacen";
+import { apiFetch } from "../data/api";
 
 const fmt = (n) => "$" + Number(n).toLocaleString("es-CO");
 
@@ -115,10 +111,14 @@ export default function Pago() {
   const [tipoEntrega, setTipoEntrega] = useState("domicilio"); // "domicilio" | "recogida" | "comer_aqui"
 
   const fnameRef = useRef(null);
+  const datos = useMenu();
+  const d = datos || MENU_VACIO;
+  const { precios } = d;
+  const preciosExtras = Object.fromEntries(d.extras.map((it) => [it.name, it.price]));
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("pepas_order");
+      const raw = almacenLocal.get("pepas_order");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (!parsed?.bowls?.length && !Object.keys(parsed?.extraItems ?? {}).length) {
@@ -140,11 +140,11 @@ export default function Pago() {
 
   const extrasSubtotal = Object.entries(extraItems).reduce((s, [n, qty]) => {
     if (!qty) return s;
-    const almondExtra = (FRAPPES_NOMBRES.has(n) && frappesAlmond[n]) ? LECHE_ALMENDRAS * qty : 0;
-    return s + (CAFETERIA_PRECIOS[n] ?? 0) * qty + almondExtra;
+    const almondExtra = (d.frappes.has(n) && frappesAlmond[n]) ? precios.lecheAlmendras * qty : 0;
+    return s + (preciosExtras[n] ?? 0) * qty + almondExtra;
   }, 0);
-  const domicilioCosto = tipoEntrega !== "domicilio" ? 0 : DOM;
-  const grandTotal = bowls.reduce((s, b) => s + calcBowlPrice(b.tops, b.prots, b.bev, tipoEntrega === "comer_aqui"), 0) + extrasSubtotal + domicilioCosto;
+  const domicilioCosto = tipoEntrega !== "domicilio" ? 0 : precios.domicilio;
+  const grandTotal = bowls.reduce((s, b) => s + calcBowlPrice(d, b.tops, b.prots, b.bev, tipoEntrega === "comer_aqui"), 0) + extrasSubtotal + domicilioCosto;
 
   const validateDelivery = () => {
     const e = {};
@@ -202,7 +202,7 @@ export default function Pago() {
     return falta;
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (metodo = "Contraentrega en efectivo") => {
     if (isSubmitting) {
       return;
     }
@@ -226,7 +226,7 @@ export default function Pago() {
         referencia: tipoEntrega === "domicilio" ? freferencia.trim() : "",
         notas: fnotes.trim(),
       },
-      metodo_pago: "Contraentrega en efectivo",
+      metodo_pago: metodo,
       tipo_entrega: tipoEntrega,
       acepta_terminos: aceptaTerminos,
       acepta_datos: aceptaDatos,
@@ -234,7 +234,7 @@ export default function Pago() {
 
     try {
       setIsSubmitting(true);
-      const res = await fetch(`${API_URL}/api/pedidos`, {
+      const res = await (metodo === "Pedido de prueba" ? apiFetch : fetch)(`${API_URL}/api/pedidos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -258,13 +258,13 @@ export default function Pago() {
       };
 
       try {
-        sessionStorage.setItem("pepas_last_order", JSON.stringify(confirmedOrder));
+        almacenSesion.set("pepas_last_order", JSON.stringify(confirmedOrder));
       } catch (_) {
         // noop
       }
 
       try {
-        localStorage.removeItem("pepas_order");
+        almacenLocal.remove("pepas_order");
       } catch (_) {
         // noop
       }
@@ -334,20 +334,17 @@ export default function Pago() {
       };
 
       try {
-        sessionStorage.setItem("pepas_last_order", JSON.stringify(confirmedOrder));
+        almacenSesion.set("pepas_last_order", JSON.stringify(confirmedOrder));
       } catch (_) {
         // noop
       }
 
       try {
-        localStorage.removeItem("pepas_order");
+        almacenLocal.remove("pepas_order");
       } catch (_) {
         // noop
       }
 
-      // Calcular total para enviar a Wompi (en centavos)
-      const total = grandTotal;
-      const amountInCents = total * 100;
 
       // Usar numero_pedido como referencia única
       const reference = data.numero_pedido || String(data.id);
@@ -359,14 +356,14 @@ export default function Pago() {
       const hashRes = await fetch(`${API_URL}/api/wompi/integrity-hash`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reference, amountInCents, currency: "COP" }),
+        body: JSON.stringify({ reference }),
       });
       if (!hashRes.ok) {
         const err = await hashRes.json().catch(() => ({}));
         alert(err.error || "Error al generar el hash de pago");
         return;
       }
-      const { integrity } = await hashRes.json();
+      const { integrity, amountInCents } = await hashRes.json(); // el monto lo fija el servidor
 
       const wompiUrl = new URL("https://checkout.wompi.co/p/");
       wompiUrl.searchParams.set("public-key", publicKey);
@@ -387,6 +384,9 @@ export default function Pago() {
       setIsSubmitting(false);
     }
   };
+
+  // Sin el menú no hay precios correctos que mostrar ni cobrar
+  if (!datos) return <p style={{ padding: "3rem 1rem", textAlign: "center" }} role="status">Cargando tu pedido…</p>;
 
   return (
     <>
@@ -424,35 +424,35 @@ export default function Pago() {
               <div key={i} style={{ marginBottom: ".4rem" }}>
                 <div className="srow">
                   <span className="sl">Bowl {i + 1} · {b.carb} · {b.prots.map(protName).join(", ")}{b.bev ? " · " + b.bev : ""}</span>
-                  <span className="sv">{fmt(calcBowlPrice(b.tops, b.prots, b.bev, tipoEntrega === "comer_aqui"))}</span>
+                  <span className="sv">{fmt(calcBowlPrice(d, b.tops, b.prots, b.bev, tipoEntrega === "comer_aqui"))}</span>
                 </div>
                 {tipoEntrega !== "comer_aqui" && (
                 <div className="srow" style={{ opacity: .7, fontSize: ".75rem", paddingLeft: ".5rem" }}>
                   <span className="sl">Caja</span>
-                  <span className="sv">+{fmt(CAJA)}</span>
+                  <span className="sv">+{fmt(precios.caja)}</span>
                 </div>
                 )}
                 {tipoEntrega !== "comer_aqui" && b.bev && (
                   <div className="srow" style={{ opacity: .7, fontSize: ".75rem", paddingLeft: ".5rem" }}>
                     <span className="sl">Vaso</span>
-                    <span className="sv">+{fmt(VASO)}</span>
+                    <span className="sv">+{fmt(precios.vaso)}</span>
                   </div>
                 )}
               </div>
             ))}
             {Object.keys(extraItems).filter((nombre) => (extraItems[nombre] || 0) > 0).map((nombre) => {
               const qty = extraItems[nombre];
-              const almondExtra = (FRAPPES_NOMBRES.has(nombre) && frappesAlmond[nombre]) ? LECHE_ALMENDRAS * qty : 0;
+              const almondExtra = (d.frappes.has(nombre) && frappesAlmond[nombre]) ? precios.lecheAlmendras * qty : 0;
               return (
                 <div key={nombre} className="srow">
-                  <span className="sl">{nombre} ×{qty}{FRAPPES_NOMBRES.has(nombre) && frappesAlmond[nombre] ? " · leche almendras" : ""}</span>
-                  <span className="sv">{fmt((CAFETERIA_PRECIOS[nombre] ?? 0) * qty + almondExtra)}</span>
+                  <span className="sl">{nombre} ×{qty}{d.frappes.has(nombre) && frappesAlmond[nombre] ? " · leche almendras" : ""}</span>
+                  <span className="sv">{fmt((preciosExtras[nombre] ?? 0) * qty + almondExtra)}</span>
                 </div>
               );
             })}
             <div className="srow">
               <span className="sl">Domicilio</span>
-              <span className="sv">{tipoEntrega !== "domicilio" ? <span style={{color:"var(--g600)",fontWeight:700}}>Gratis</span> : fmt(DOM)}</span>
+              <span className="sv">{tipoEntrega !== "domicilio" ? <span style={{color:"var(--g600)",fontWeight:700}}>Gratis</span> : fmt(precios.domicilio)}</span>
             </div>
             <div className="srow stot">
               <span className="sl">Total estimado</span>
@@ -468,7 +468,7 @@ export default function Pago() {
             <div className="pm-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--g700)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></div>
             <div className="pm-info">
               <strong>Domicilio a tu dirección</strong>
-              <span>Te lo llevamos donde estés. Costo adicional de {fmt(DOM)}.</span>
+              <span>Te lo llevamos donde estés. Costo adicional de {fmt(precios.domicilio)}.</span>
             </div>
             <div className="pm-radio">{tipoEntrega === "domicilio" ? "✓" : ""}</div>
           </div>
@@ -600,12 +600,17 @@ export default function Pago() {
         {/* CTA */}
         <div>
           {payMethod === "efectivo" ? (
-            <button className="btn-card" onClick={handleConfirm} disabled={isSubmitting}>
+            <button className="btn-card" onClick={() => handleConfirm()} disabled={isSubmitting}>
               {isSubmitting ? "Creando pedido..." : "Confirmar pedido"}
             </button>
           ) : (
             <button className="btn-wompi" onClick={handleWompiPay} disabled={isSubmitting}>
               {isSubmitting ? "Redirigiendo..." : "Pagar con transferencia"}
+            </button>
+          )}
+          {almacenLocal.get("token") && (
+            <button type="button" className="back-link" style={{ marginTop: ".6rem", color: "var(--g700)" }} onClick={() => handleConfirm("Pedido de prueba")} disabled={isSubmitting}>
+              Crear pedido de prueba (solo personal, sin cobro)
             </button>
           )}
           <p className="fine">Al confirmar, el pedido se guarda directamente en el sistema para que aparezca en administración.</p>

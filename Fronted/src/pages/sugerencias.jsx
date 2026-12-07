@@ -3,7 +3,10 @@ import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import { API_URL } from "../config";
 
+const TIPOS = { sugerencia: "Sugerencia", queja: "Queja", reclamo: "Reclamo" };
+
 export default function Sugerencias() {
+  const [tipo, setTipo] = useState("sugerencia");
   const [form, setForm] = useState({ nombre: "", mensaje: "" });
   const [state, setState] = useState("idle"); // idle | loading | ok | error
   const [error, setError] = useState("");
@@ -28,7 +31,7 @@ export default function Sugerencias() {
       res = await fetch(`${API_URL}/api/sugerencias`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, acepta_datos: aceptaDatos }),
+        body: JSON.stringify({ ...form, tipo, acepta_datos: aceptaDatos }),
       });
     } catch {
       setState("error");
@@ -57,7 +60,7 @@ export default function Sugerencias() {
           <span className="font-label-md text-label-md">TU OPINIÓN IMPORTA</span>
         </div>
         <h1 className="font-headline-md text-headline-md md:text-display-lg-mobile text-white leading-tight">
-          Cuéntanos tu Opinión
+          Sugerencias, quejas o reclamos
         </h1>
         <p className="font-body-md text-body-md text-white/70 mt-4 max-w-xl mx-auto">
           Tu sugerencia nos ayuda a mejorar cada bowl y cada entrega. Cuéntanos qué te gustó, qué cambiarías o
@@ -73,15 +76,15 @@ export default function Sugerencias() {
               <div className="w-16 h-16 rounded-full bg-primary-container/10 text-primary-container flex items-center justify-center mx-auto mb-5">
                 <span className="material-symbols-outlined text-3xl">check_circle</span>
               </div>
-              <h2 className="font-headline-sm text-headline-sm text-primary mb-2">¡Gracias por tu sugerencia!</h2>
+              <h2 className="font-headline-sm text-headline-sm text-primary mb-2">¡Gracias por tu mensaje!</h2>
               <p className="font-body-md text-body-md text-on-surface-variant mb-6">
-                Ya la recibimos y la vamos a tener en cuenta para seguir mejorando.
+                Ya lo recibimos y lo vamos a tener en cuenta.
               </p>
               <button
                 className="bg-primary-container text-white px-8 py-3 rounded-full font-label-md text-label-md hover:bg-primary transition-all duration-300"
                 onClick={() => setState("idle")}
               >
-                Enviar otra sugerencia
+                Enviar otro mensaje
               </button>
             </div>
           ) : (
@@ -89,6 +92,17 @@ export default function Sugerencias() {
               onSubmit={enviar}
               className="bg-surface-container rounded-xl p-8 md:p-10 space-y-6 shadow-[0px_4px_20px_rgba(45,74,47,0.05)]"
             >
+              <fieldset className="space-y-2">
+                <legend className="font-label-md text-label-md text-primary mb-2">¿Qué quieres contarnos? *</legend>
+                <div className="flex flex-wrap gap-4">
+                  {Object.entries(TIPOS).map(([k, label]) => (
+                    <label key={k} className="flex items-center gap-2 font-body-md text-body-md cursor-pointer">
+                      <input type="radio" name="tipo" value={k} checked={tipo === k} onChange={() => setTipo(k)} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <div className="space-y-2">
                 <label htmlFor="sug-nombre" className="font-label-md text-label-md text-primary">
                   Tu nombre (opcional)
@@ -105,7 +119,7 @@ export default function Sugerencias() {
               </div>
               <div className="space-y-2">
                 <label htmlFor="sug-mensaje" className="font-label-md text-label-md text-primary">
-                  Tu sugerencia *
+                  Tu {TIPOS[tipo].toLowerCase()} *
                 </label>
                 <textarea
                   id="sug-mensaje"
@@ -139,7 +153,7 @@ export default function Sugerencias() {
                 disabled={state === "loading"}
                 className="w-full inline-flex items-center justify-center gap-2 bg-primary-container text-white px-8 py-4 rounded-full font-label-md text-label-md hover:bg-primary transition-all duration-300 disabled:opacity-60"
               >
-                {state === "loading" ? "Enviando…" : "Enviar Sugerencia"}
+                {state === "loading" ? "Enviando…" : `Enviar ${TIPOS[tipo].toLowerCase()}`}
               </button>
             </form>
           )}

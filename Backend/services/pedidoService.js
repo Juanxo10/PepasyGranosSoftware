@@ -1,21 +1,41 @@
 const pool = require("../db");
 const { registrar } = require("./consentimientoService");
+const { leerPrecios, CAT_FRAPPES } = require("./productoService");
 
 const ESTADOS_VALIDOS = ["nuevo", "preparando", "camino", "entregado", "cancelado"];
-const METODOS_VALIDOS = ["Contraentrega en efectivo", "Transferencia Wompi"];
+const METODOS_VALIDOS = ["Contraentrega en efectivo", "Transferencia Wompi", "Pedido de prueba"]; // "Pedido de prueba" solo lo acepta la ruta con sesión de personal
 const TIPOS_ENTREGA_VALIDOS = ["domicilio", "recogida", "comer_aqui"];
 
 // ── Caché en memoria para pedidos ───────────────────────
 let _cache = null;
 let _cacheTs = 0;
 const CACHE_TTL = 30_000; // 30 s de TTL máximo
+let _version = 0; // sube con cada cambio
 
 function invalidarCache() {
   _cache = null;
   _cacheTs = 0;
+  _version++;
 }
 
 // ── Crear pedido ─────────────────────────────────────────
+function validarPedido({ bowls, extraItems, frappesAlmond, cliente }) {
+  const mal = (message) => { throw { status: 400, message }; };
+  const objeto = (v) => v && typeof v === "object" && !Array.isArray(v);
+  const largo = (v, max) => v == null || (typeof v === "string" && v.length <= max);
+  const { nombre, telefono, direccion, barrio, referencia, notas } = cliente;
+  if (typeof nombre !== "string" || typeof telefono !== "string" || !/^\d{7,10}$/.test(telefono.replace(/\D/g, ""))) mal("Datos del cliente no válidos");
+  if (!largo(nombre, 80) || !largo(telefono, 20) || !largo(direccion, 200) || !largo(barrio, 60) || !largo(referencia, 150) || !largo(notas, 300)) mal("Alguno de los textos es demasiado largo");
+
+  const lista = (v, max) => v == null || (Array.isArray(v) && v.length <= max && v.every((x) => typeof x === "string"));
+  if (!Array.isArray(bowls) || bowls.length > 20 || !bowls.every((b) => objeto(b) && typeof b.carb === "string" && lista(b.tops, 20) && lista(b.prots, 10) && (!b.bev || typeof b.bev === "string"))) mal("Formato de pedido inválido");
+  if (extraItems != null && !objeto(extraItems)) mal("Formato de pedido inválido");
+  if (frappesAlmond != null && !objeto(frappesAlmond)) mal("Formato de pedido inválido");
+  const lineas = Object.values(extraItems || {}).filter((q) => q !== 0);
+  if (lineas.length > 50 || lineas.some((q) => !Number.isInteger(q) || q < 1 || q > 50)) mal("Cantidades no válidas (entre 1 y 50 por producto)");
+  if (!bowls.length && !lineas.length) mal("El pedido debe tener al menos un bowl o un producto adicional");
+}
+
 async function crearPedido({ bowls, extraItems, frappesAlmond, cliente, metodo_pago, tipo_entrega = "domicilio", acepta_terminos, acepta_datos, ip, user_agent }) {
   if (acepta_terminos !== true || acepta_datos !== true) {
     throw { status: 400, message: "Debes aceptar los Términos de Servicio y autorizar el tratamiento de tus datos para hacer tu pedido" };
@@ -38,33 +58,24 @@ async function crearPedido({ bowls, extraItems, frappesAlmond, cliente, metodo_p
   if (!esRecogida && (!direccion || !barrio)) {
     throw { status: 400, message: "Faltan datos de entrega (dirección y barrio requeridos para domicilio)" };
   }
-  if (!Array.isArray(bowls)) {
-    throw { status: 400, message: "Formato de pedido inválido" };
-  }
-  const hasExtras = Object.values(extraItems || {}).some((q) => q > 0);
-  if (bowls.length === 0 && !hasExtras) {
-    throw { status: 400, message: "El pedido debe tener al menos un bowl o un producto adicional" };
-  }
+  // Límites de entrada: el formulario ya los aplica, aquí se exigen también en el servidor
+  validarPedido({ bowls, extraItems, frappesAlmond, cliente });
 
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
-    // Leer toda la configuración de precios desde la DB (case-insensitive)
-    const confRes = await client.query("SELECT LOWER(clave) AS clave, valor FROM configuracion");
-    const conf = {};
-    for (const row of confRes.rows) conf[row.clave] = Number(row.valor);
-
-    const DOMICILIO_CONFIG = conf.domicilio        ?? conf.precio_domicilio        ?? 6000;
-    const DOMICILIO       = esRecogida ? 0 : DOMICILIO_CONFIG;
-    const BOWL_BASE       = conf.bowl_base         ?? conf.precio_base_bowl        ?? 12000;
-    const TOPPINGS_GRATIS = conf.toppings_gratis   ?? conf.toppings_incluidos      ?? 4;
-    const TOPPING_EXTRA   = conf.topping_extra      ?? conf.precio_topping_extra   ?? 3000;
-    const LECHE_ALMENDRAS_PRECIO = conf.leche_almendras ?? 2500;
+    // Precios generales desde la DB (los mismos que muestra el menú)
+    const precios = await leerPrecios(client);
+    const DOMICILIO       = esRecogida ? 0 : precios.domicilio;
+    const BOWL_BASE       = precios.bowlBase;
+    const TOPPINGS_GRATIS = precios.toppingsGratis;
+    const TOPPING_EXTRA   = precios.toppingExtra;
+    const LECHE_ALMENDRAS_PRECIO = precios.lecheAlmendras;
     // Comer aquí no lleva caja ni vaso; recoger en tienda sí (va empacado)
-    const CAJA            = comerAqui ? 0 : (conf.caja ?? 1000);
-    const VASO            = comerAqui ? 0 : (conf.vaso ?? 1000);
+    const CAJA            = comerAqui ? 0 : precios.caja;
+    const VASO            = comerAqui ? 0 : precios.vaso;
 
     // Recopilar todos los nombres de productos necesarios
     const allNames = new Set();
@@ -82,21 +93,26 @@ async function crearPedido({ bowls, extraItems, frappesAlmond, cliente, metodo_p
 
     // Obtener productos de la DB en una sola consulta
     const prodRes = await client.query(
-      "SELECT id, nombre, tipo, precio FROM productos WHERE nombre = ANY($1) AND activo = true",
+      "SELECT id, nombre, tipo, precio, categoria FROM productos WHERE nombre = ANY($1) AND activo = true AND NOT archivado",
       [Array.from(allNames)]
     );
     const prodMap = {};
     for (const p of prodRes.rows) {
       prodMap[p.nombre] = p;
     }
+    // Cada nombre debe usarse como lo que es: si no, un adicional pedido como topping saldría gratis
+    const pedir = (nombre, tipo) => {
+      const p = prodMap[nombre];
+      if (!p || p.tipo !== tipo) throw { status: 400, message: `Producto no encontrado: ${nombre}` };
+      return p;
+    };
 
     // Calcular precios y preparar datos de bowls
     let subtotal = 0;
     const bowlsData = [];
 
     for (const bowl of bowls) {
-      const base = prodMap[bowl.carb];
-      if (!base) throw { status: 400, message: `Producto no encontrado: ${bowl.carb}` };
+      const base = pedir(bowl.carb, "base");
 
       // Precio base fijo del bowl (leído de configuracion)
       let bowlPrice = BOWL_BASE;
@@ -105,24 +121,21 @@ async function crearPedido({ bowls, extraItems, frappesAlmond, cliente, metodo_p
 
       const topsArr = bowl.tops || [];
       for (let ti = 0; ti < topsArr.length; ti++) {
-        const prod = prodMap[topsArr[ti]];
-        if (!prod) throw { status: 400, message: `Producto no encontrado: ${topsArr[ti]}` };
+        const prod = pedir(topsArr[ti], "topping");
         // Los primeros TOPPINGS_GRATIS son gratis; los demás cuestan TOPPING_EXTRA (igual que el frontend)
         if (ti >= TOPPINGS_GRATIS) bowlPrice += TOPPING_EXTRA;
         toppingIds.push(prod.id);
       }
 
       for (const p of bowl.prots || []) {
-        const prod = prodMap[p];
-        if (!prod) throw { status: 400, message: `Producto no encontrado: ${p}` };
+        const prod = pedir(p, "proteina");
         bowlPrice += prod.precio;
         proteinIds.push(prod.id);
       }
 
       let bebidaId = null;
       if (bowl.bev) {
-        const prod = prodMap[bowl.bev];
-        if (!prod) throw { status: 400, message: `Producto no encontrado: ${bowl.bev}` };
+        const prod = pedir(bowl.bev, "bebida");
         bowlPrice += VASO; // cargo por vaso (la bebida en sí va incluida, igual que el frontend)
         bebidaId = prod.id;
       }
@@ -145,20 +158,15 @@ async function crearPedido({ bowls, extraItems, frappesAlmond, cliente, metodo_p
     const extrasData = [];
     for (const [name, qty] of Object.entries(extraItems || {})) {
       if (qty <= 0) continue;
-      const prod = prodMap[name];
-      if (!prod) throw { status: 400, message: `Producto no encontrado: ${name}` };
+      const prod = pedir(name, "extra");
       subtotal += prod.precio * qty;
       extrasData.push({ productoId: prod.id, cantidad: qty });
     }
 
     // Leche de almendras para frappes (precio desde configuracion)
-    const FRAPPES_SET = new Set([
-      "Frappe de café", "Frappe mocca", "Frappe arequipe", "Frappe baileys",
-      "Frappe té chai", "Caños cristales", "Caños negros", "Macarena",
-    ]);
     const almondInfo = [];
     for (const [name, hasAlmond] of Object.entries(frappesAlmond || {})) {
-      if (hasAlmond && FRAPPES_SET.has(name)) {
+      if (hasAlmond && prodMap[name]?.categoria === CAT_FRAPPES) {
         const qty = (extraItems || {})[name] || 0;
         if (qty > 0) {
           subtotal += LECHE_ALMENDRAS_PRECIO * qty;
@@ -227,9 +235,10 @@ async function crearPedido({ bowls, extraItems, frappesAlmond, cliente, metodo_p
 // ── Listar pedidos ───────────────────────────────────────
 async function listarPedidos() {
   if (_cache && Date.now() - _cacheTs < CACHE_TTL) return _cache;
+  const version = _version;
   // 1 sola query para pedidos
   const pedidosRes = await pool.query(
-    "SELECT * FROM pedidos WHERE estado != 'pendiente_pago' ORDER BY creado_en DESC"
+    "SELECT * FROM pedidos WHERE estado != 'pendiente_pago' ORDER BY creado_en DESC LIMIT 1000" // tope: la lista no crece sin fin
   );
   if (!pedidosRes.rows.length) return [];
 
@@ -319,8 +328,11 @@ async function listarPedidos() {
     };
   });
 
-  _cache = result;
-  _cacheTs = Date.now();
+  // Si mientras se consultaba hubo un cambio, esta foto ya está vieja: no se guarda
+  if (version === _version) {
+    _cache = result;
+    _cacheTs = Date.now();
+  }
   return result;
 }
 
@@ -343,16 +355,27 @@ async function cambiarEstado(id, estado) {
 // ── Actualizar pago Wompi ─────────────────────────────────
 // Llamado desde el webhook de Wompi para registrar el resultado
 async function updateWompiPayment(numero_pedido, wompiTransactionId, estadoPago) {
+  // Un pago todavía pendiente no cambia nada (antes cancelaba el pedido)
+  if (!["aprobado", "rechazado", "error"].includes(estadoPago)) return null;
+
   // Si el pago fue aprobado → activar el pedido (pasa a 'nuevo' y aparece en admin)
   // Si fue rechazado/error  → cancelar el pedido (no aparece en admin)
+  // Un mismo pedido puede tener varios intentos: el aprobado revive el pedido que canceló un intento fallido,
+  // y un intento fallido no cancela el pedido ya pagado (solo la anulación de esa misma transacción).
+  // Lo ya pagado y cancelado por el personal (estado_pago 'aprobado') no se revive.
   const nuevoEstado = estadoPago === "aprobado" ? "nuevo" : "cancelado";
 
   const res = await pool.query(
     `UPDATE pedidos
      SET wompi_transaction_id = $1, estado_pago = $2, estado = $3
      WHERE numero_pedido = $4
+       AND metodo_pago = 'Transferencia Wompi'
+       AND CASE WHEN $5::boolean
+             THEN estado IN ('pendiente_pago', 'nuevo') OR (estado = 'cancelado' AND estado_pago IS DISTINCT FROM 'aprobado')
+             ELSE estado = 'pendiente_pago' OR (estado = 'nuevo' AND wompi_transaction_id = $1)
+           END
      RETURNING id, numero_pedido, estado_pago, estado`,
-    [wompiTransactionId, estadoPago, nuevoEstado, numero_pedido]
+    [wompiTransactionId, estadoPago, nuevoEstado, numero_pedido, estadoPago === "aprobado"]
   );
   if (!res.rows.length) {
     throw { status: 404, message: "Pedido no encontrado" };
@@ -371,6 +394,10 @@ async function warmup() {
   }
 }
 
+// De varios intentos de un mismo pedido manda el aprobado; si no, uno que siga en curso
+const elegirTransaccion = (lista) =>
+  lista.find((t) => t.status === "APPROVED") || lista.find((t) => t.status === "PENDING") || lista[0];
+
 // ── Job: revisar pedidos Wompi pendientes ──────────────────
 async function revisarPendientesWompi() {
   let pendientes;
@@ -379,9 +406,11 @@ async function revisarPendientesWompi() {
       `SELECT numero_pedido, wompi_transaction_id
        FROM pedidos
        WHERE metodo_pago = 'Transferencia Wompi'
-         AND estado = 'pendiente_pago'
-         AND creado_en < NOW() - INTERVAL '2 minutes'
-         AND creado_en > NOW() - INTERVAL '24 hours'`
+         AND (
+           (estado = 'pendiente_pago' AND creado_en > NOW() - INTERVAL '24 hours')
+           OR (estado = 'cancelado' AND estado_pago IN ('rechazado', 'error') AND creado_en > NOW() - INTERVAL '1 hour')
+         )
+         AND creado_en < NOW() - INTERVAL '2 minutes'`
     );
     pendientes = res.rows;
   } catch (e) {
@@ -430,7 +459,7 @@ async function revisarPendientesWompi() {
       if (!r.ok) continue;
 
       const data = JSON.parse(text);
-      const tx = Array.isArray(data?.data) ? data.data[0] : data?.data;
+      const tx = elegirTransaccion([].concat(data?.data || []));
       if (!tx) { console.log(`Job Wompi: sin transacción para ${pedido.numero_pedido}`); continue; }
 
       console.log(`Job Wompi: ${pedido.numero_pedido} status=${tx.status}`);

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../config";
+import { almacenLocal } from "../data/almacen";
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
@@ -56,9 +57,9 @@ export default function Login() {
         return;
       }
 
-      localStorage.setItem("token", data.accessToken);
-      localStorage.setItem("refreshToken", data.refreshToken);
-      localStorage.setItem("adminUser", JSON.stringify(data.user));
+      almacenLocal.set("token", data.accessToken);
+      almacenLocal.set("refreshToken", data.refreshToken);
+      almacenLocal.set("adminUser", JSON.stringify(data.user));
       navigate("/admin");
     } catch (err) {
       setError("Error de conexión con el servidor");

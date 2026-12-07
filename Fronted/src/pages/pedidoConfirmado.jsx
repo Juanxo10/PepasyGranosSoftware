@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { API_URL } from "../config";
+import { almacenSesion } from "../data/almacen";
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
@@ -62,7 +63,7 @@ export default function PedidoConfirmado() {
     let ord = location.state?.order ?? null;
     if (!ord) {
       try {
-        const raw = sessionStorage.getItem("pepas_last_order");
+        const raw = almacenSesion.get("pepas_last_order");
         if (raw) ord = JSON.parse(raw);
       } catch (_) {
         // noop

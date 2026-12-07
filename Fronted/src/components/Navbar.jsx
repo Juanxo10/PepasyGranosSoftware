@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import logo from "../assets/image.png";
+import T from "./Texto";
+import { Edicion } from "../data/edicion";
+import { useMedios } from "../data/medios";
 
 const LINKS = [
   { id: "inicio", label: "Inicio", to: "/" },
@@ -18,7 +20,11 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const medio = useMedios();
+  const editando = Boolean(useContext(Edicion));
+
   const goTo = (to) => {
+    if (editando) return; // editando no se sale de la página: se sale con "Terminar"
     setMenuOpen(false);
     navigate(to);
   };
@@ -33,7 +39,7 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
           onClick={() => goTo("/")}
           aria-label="Ir al inicio"
         >
-          <img alt="Pepas Coffee" className="h-12 md:h-16 w-auto object-contain" src={logo} />
+          <img alt="Pepas Coffee" className="h-12 md:h-16 w-auto object-contain" src={medio("logo")} />
         </button>
 
         {showLinks && (
@@ -52,7 +58,7 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
                   goTo(link.to);
                 }}
               >
-                {link.label}
+                <T k={`nav-${link.id}`} />
               </a>
             ))}
           </div>
@@ -64,7 +70,7 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
               className="bg-surface-container-lowest text-primary flex-shrink-0 whitespace-nowrap px-5 py-2.5 md:px-8 md:py-3 rounded-full font-label-md text-label-md hover:bg-primary hover:text-white transition-all duration-300"
               onClick={() => goTo("/menu")}
             >
-              Pedir Ahora
+              <T k="nav-pedir" />
             </button>
           )}
 
@@ -102,7 +108,7 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
                   goTo(link.to);
                 }}
               >
-                {link.label}
+                <T k={`nav-${link.id}`} />
               </a>
             ))}
           </div>

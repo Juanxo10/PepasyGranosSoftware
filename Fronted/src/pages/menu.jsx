@@ -2,10 +2,9 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import { API_URL } from "../config";
-import {
-  CARBOS, TOPPINGS, PROTEINAS, BEBIDAS, CAFETERIA, ALL_EXTRAS,
-  FRAPPES_NAMES, calcBowlPrice, DOM, LECHE_ALMENDRAS,
-} from "../data/menuData";
+import { useMenu } from "../data/menuData";
+import { MENU_VACIO, calcBowlPrice } from "../data/precios";
+import { almacenLocal } from "../data/almacen";
 
 const fmt = (n) => "$" + n.toLocaleString("es-CO");
 
@@ -116,6 +115,9 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 
 export default function Menu() {
   const navigate = useNavigate();
+  const datos = useMenu();
+  const d = datos || MENU_VACIO;
+  const { precios } = d;
   const [tiendaAbierta, setTiendaAbierta] = useState(null);
   const [desactivados, setDesactivados] = useState(new Set());
   const [bowls, setBowls] = useState([]);
@@ -146,16 +148,16 @@ export default function Menu() {
   const toggleCat = (cat) => setOpenCats(prev => ({ ...prev, [cat]: !prev[cat] }));
 
   // Precio visual del bowl en construcción
-  const previewPrice = calcBowlPrice(toppings, proteins, bev);
+  const previewPrice = calcBowlPrice(d, toppings, proteins, bev);
 
   // Totales visuales
-  const bowlsTotal = bowls.reduce((s, b) => s + calcBowlPrice(b.tops, b.prots, b.bev), 0);
-  const extrasTotal = ALL_EXTRAS.reduce((s, { name, price }) => {
+  const bowlsTotal = bowls.reduce((s, b) => s + calcBowlPrice(d, b.tops, b.prots, b.bev), 0);
+  const extrasTotal = d.extras.reduce((s, { name, price }) => {
     const qty = extraItems[name] || 0;
-    const almondCost = (FRAPPES_NAMES.has(name) && frappesAlmond[name]) ? LECHE_ALMENDRAS * qty : 0;
+    const almondCost = (d.frappes.has(name) && frappesAlmond[name]) ? precios.lecheAlmendras * qty : 0;
     return s + qty * price + almondCost;
   }, 0);
-  const grand = bowlsTotal + extrasTotal + DOM;
+  const grand = bowlsTotal + extrasTotal + precios.domicilio;
 
   const toggleTopping = (val) => {
     setToppings((prev) => {
@@ -186,7 +188,7 @@ export default function Menu() {
     setExtraItems((prev) => {
       const q = (prev[name] || 0) - 1;
       if (q <= 0) {
-        if (FRAPPES_NAMES.has(name)) setFrappesAlmond(fa => { const n = { ...fa }; delete n[name]; return n; });
+        if (d.frappes.has(name)) setFrappesAlmond(fa => { const n = { ...fa }; delete n[name]; return n; });
         const n = { ...prev }; delete n[name]; return n;
       }
       return { ...prev, [name]: q };
@@ -217,7 +219,7 @@ export default function Menu() {
 
   const irAPago = () => {
     if (!n && !hasExtras) { alert("Agrega al menos un bowl o un producto adicional."); return; }
-    try { localStorage.setItem("pepas_order", JSON.stringify({ bowls, extraItems, frappesAlmond })); } catch (_) {}
+    try { almacenLocal.set("pepas_order", JSON.stringify({ bowls, extraItems, frappesAlmond })); } catch (_) {}
     navigate("/pago");
   };
 
@@ -237,7 +239,7 @@ export default function Menu() {
         }
       />
 
-      {tiendaAbierta === null && (
+      {(tiendaAbierta === null || (tiendaAbierta && !datos)) && (
         <div className="closed-screen">
           <div className="closed-icon">⏳</div>
           <h2 className="closed-title">Verificando disponibilidad…</h2>
@@ -258,7 +260,7 @@ export default function Menu() {
         </div>
       )}
 
-      {tiendaAbierta === true && (
+      {tiendaAbierta === true && datos && (
       <div className="layout">
         {/* ── Left panel ── */}
         <div className="left-panel">
@@ -290,7 +292,7 @@ export default function Menu() {
               </div>
             </div>
             <div className="pill-grid">
-              {CARBOS.map((c) => {
+              {d.bases.map((c) => {
                 const dis = desactivados.has(c);
                 return (
                   <label key={c} className={`pill${carb === c ? " sel" : ""}${dis ? " disabled" : ""}`} onClick={() => !dis && setCarb(c)}>
@@ -309,15 +311,15 @@ export default function Menu() {
               <div>
                 <div className="sec-title">
                   Toppings{" "}
-                  <span className={`cp${toppings.length > 4 ? " full" : ""}`}>
-                    {toppings.length} {toppings.length > 4 ? `(+${toppings.length - 4} extra)` : "/4"}
+                  <span className={`cp${toppings.length > precios.toppingsGratis ? " full" : ""}`}>
+                    {toppings.length} {toppings.length > precios.toppingsGratis ? `(+${toppings.length - precios.toppingsGratis} extra)` : `/${precios.toppingsGratis}`}
                   </span>
                 </div>
-                <div className="sec-hint">4 incluidos · extras $3.000 · toca 2 o 3 veces para doble o triple</div>
+                <div className="sec-hint">{precios.toppingsGratis} incluidos · extras {fmt(precios.toppingExtra)} · toca 2 o 3 veces para doble o triple</div>
               </div>
             </div>
             <div className="pill-grid">
-              {TOPPINGS.map((t) => {
+              {d.toppings.map((t) => {
                 const count = toppings.filter((x) => x === t).length;
                 const sel = count > 0;
                 const dis = desactivados.has(t);
@@ -350,7 +352,7 @@ export default function Menu() {
               </div>
             </div>
             <div className="pgrid">
-              {PROTEINAS.map(({ name, price }) => {
+              {d.proteinas.map(({ name, price }) => {
                 const count = proteins.filter((x) => x === name).length;
                 const sel = count > 0;
                 const dis = desactivados.has(name);
@@ -374,11 +376,11 @@ export default function Menu() {
               <div className="sec-num">4</div>
               <div>
                 <div className="sec-title">Bebida</div>
-                <div className="sec-hint">Opcional · +$1.000 por vaso</div>
+                <div className="sec-hint">Opcional · +{fmt(precios.vaso)} por vaso</div>
               </div>
             </div>
             <div className="pill-grid">
-              {[...BEBIDAS, ""].map((b, i) => {
+              {[...d.bebidas, ""].map((b, i) => {
                 const dis = b !== "" && desactivados.has(b);
                 return (
                   <label key={i} className={`pill${bev === b ? " sel" : ""}${dis ? " disabled" : ""}`} onClick={() => !dis && setBev(b)}>
@@ -400,7 +402,7 @@ export default function Menu() {
                 <div className="sec-hint">Opcional · Toca una categoría para desplegar</div>
               </div>
             </div>
-            {CAFETERIA.map(({ cat, items, note }) => {
+            {d.menu.map(({ cat, items, note }) => {
               const open = !!openCats[cat];
               const catQty = items.reduce((s, it) => s + (extraItems[it.name] || 0), 0);
               return (
@@ -420,23 +422,24 @@ export default function Menu() {
                         </div>
                       )}
                       <div className="cafgrid">
-                        {items.map(({ name, price, desc }) => {
+                        {items.map(({ name, price, desc, foto }) => {
                           const qty = extraItems[name] || 0;
                           const dis = desactivados.has(name);
                           return (
                             <div key={name} className={`caf-item${qty > 0 ? " sel" : ""}${dis ? " disabled" : ""}`}>
+                              {foto && <img src={foto} alt="" loading="lazy" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 8, marginBottom: ".4rem" }} />}
                               <span className="caf-name">{name}</span>
                               {desc && <span className="caf-desc">{desc}</span>}
                               {dis
                                 ? <span className="no-stock-tag" style={{ alignSelf: "flex-start" }}>Sin stock</span>
                                 : <>
-                                    <span className="caf-price">{fmt(price)}{FRAPPES_NAMES.has(name) && frappesAlmond[name] ? " +$2.500" : ""}</span>
+                                    <span className="caf-price">{fmt(price)}{d.frappes.has(name) && frappesAlmond[name] ? ` +${fmt(precios.lecheAlmendras)}` : ""}</span>
                                     <div className="qt-row">
                                       <button className="qt-btn" onClick={() => decExtra(name)}>−</button>
                                       <span className="qt-val">{qty}</span>
                                       <button className="qt-btn" onClick={() => incExtra(name)}>+</button>
                                     </div>
-                                    {FRAPPES_NAMES.has(name) && qty > 0 && (
+                                    {d.frappes.has(name) && qty > 0 && (
                                       <label
                                         style={{ display: "flex", alignItems: "center", gap: ".35rem", cursor: "pointer", marginTop: ".4rem", fontSize: ".7rem", fontWeight: 600, color: "#6b21a8", userSelect: "none" }}
                                         onClick={(e) => { e.stopPropagation(); setFrappesAlmond(prev => ({ ...prev, [name]: !prev[name] })); }}
@@ -444,7 +447,7 @@ export default function Menu() {
                                         <span style={{ width: "14px", height: "14px", borderRadius: "3px", border: "1.5px solid #6b21a8", display: "flex", alignItems: "center", justifyContent: "center", background: frappesAlmond[name] ? "#6b21a8" : "transparent", color: "#fff", fontSize: ".6rem", flexShrink: 0 }}>
                                           {frappesAlmond[name] ? "✓" : ""}
                                         </span>
-                                        Leche almendras +$2.500
+                                        Leche almendras +{fmt(precios.lecheAlmendras)}
                                       </label>
                                     )}
                                   </>}
@@ -500,8 +503,8 @@ export default function Menu() {
                       {(() => { const m = {}; b.prots.forEach(p => m[p] = (m[p]||0)+1); return Object.entries(m).map(([p,c]) => <span key={p} className="bt p">{p}{c>1?" ×2":""}</span>); })()}
                       {b.bev && <span className="bt b">{b.bev}</span>}
                     </div>
-                    <div style={{ fontSize: ".7rem", color: "var(--muted)", marginBottom: ".3rem" }}>Caja +$1.000{b.bev ? " · Vaso +$1.000" : ""}</div>
-                    <div className="bprice">{fmt(calcBowlPrice(b.tops, b.prots, b.bev))}</div>
+                    <div style={{ fontSize: ".7rem", color: "var(--muted)", marginBottom: ".3rem" }}>Caja +{fmt(precios.caja)}{b.bev ? ` · Vaso +${fmt(precios.vaso)}` : ""}</div>
+                    <div className="bprice">{fmt(calcBowlPrice(d, b.tops, b.prots, b.bev))}</div>
                   </div>
                 ))}
                 <button className="cbtn" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
@@ -514,8 +517,8 @@ export default function Menu() {
                 <span className="bn" style={{ background: "#6b21a8" }}>Adicionales</span>
                 <div className="bcarb" style={{ marginTop: ".3rem" }}>Productos adicionales</div>
                 <div className="btags">
-                  {ALL_EXTRAS.filter(({ name }) => (extraItems[name] || 0) > 0).map(({ name }) => (
-                    <span key={name} className="bt caf">{name} ×{extraItems[name]}{FRAPPES_NAMES.has(name) && frappesAlmond[name] ? " · almendras" : ""}</span>
+                  {d.extras.filter(({ name }) => (extraItems[name] || 0) > 0).map(({ name }) => (
+                    <span key={name} className="bt caf">{name} ×{extraItems[name]}{d.frappes.has(name) && frappesAlmond[name] ? " · almendras" : ""}</span>
                   ))}
                 </div>
                 <div className="bprice">{fmt(extrasTotal)}</div>
@@ -538,7 +541,7 @@ export default function Menu() {
             )}
             <div className="pr">
               <span>Domicilio (centro)</span>
-              <span>{fmt(DOM)}</span>
+              <span>{fmt(precios.domicilio)}</span>
             </div>
             <div className="pr tot">
               <span>Total estimado</span>

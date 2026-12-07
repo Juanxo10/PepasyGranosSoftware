@@ -1,11 +1,13 @@
 const { Router } = require("express");
+const { authenticate, requireAdmin, requireStaff } = require("../middlewares/authMiddleware");
+const limiters = require("../middlewares/limiters");
 const { crearPedido, listarPedidos, cambiarEstado } = require("../services/pedidoService");
 const { obtenerEstadisticas } = require("../services/estadisticaService");
 
 const router = Router();
 
 // GET /api/pedidos/estadisticas — estadísticas para el admin
-router.get("/estadisticas", async (req, res) => {
+router.get("/estadisticas", authenticate, requireAdmin, async (req, res) => {
   try {
     const { desde, hasta } = req.query;
     const stats = await obtenerEstadisticas(desde || null, hasta || null);
@@ -17,7 +19,7 @@ router.get("/estadisticas", async (req, res) => {
 });
 
 // GET /api/pedidos — listar todos los pedidos para el admin
-router.get("/", async (_req, res) => {
+router.get("/", authenticate, requireStaff, async (_req, res) => {
   try {
     const pedidos = await listarPedidos();
     res.json(pedidos);
@@ -28,7 +30,11 @@ router.get("/", async (_req, res) => {
 });
 
 // POST /api/pedidos — crear un pedido nuevo
-router.post("/", async (req, res) => {
+// Los pedidos de prueba (sin pago) solo los puede crear el personal con sesión iniciada
+const soloStaffSiPrueba = (req, res, next) =>
+  req.body?.metodo_pago === "Pedido de prueba" ? authenticate(req, res, () => requireStaff(req, res, next)) : next();
+
+router.post("/", limiters.crearPedido, soloStaffSiPrueba, async (req, res) => {
   try {
     const result = await crearPedido({ ...req.body, ip: req.ip, user_agent: req.get("user-agent") });
     res.status(201).json(result);
@@ -42,8 +48,9 @@ router.post("/", async (req, res) => {
 });
 
 // PATCH /api/pedidos/:id/estado — cambiar estado desde admin
-router.patch("/:id/estado", async (req, res) => {
+router.patch("/:id/estado", authenticate, requireStaff, async (req, res) => {
   try {
+    if (!/^\d+$/.test(req.params.id)) return res.status(400).json({ error: "Id inválido" });
     const { estado } = req.body;
     const updated = await cambiarEstado(req.params.id, estado);
     res.json(updated);

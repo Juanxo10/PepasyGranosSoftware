@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { API_URL } from './config'
 import Index from './pages/index'
 import Menu from './pages/menu'
@@ -10,16 +10,21 @@ import Admin from './pages/admin'
 import Login from './pages/login'
 import PedidoConfirmado from './pages/pedidoConfirmado'
 import Legal from './pages/legal'
-import AvisoDatos from './components/AvisoDatos'
+import ErrorBoundary from './components/ErrorBoundary'
+import { apiFetch } from './data/api'
+import { almacenLocal } from './data/almacen'
+
+// Carga diferida y aislada: si un bloqueador bloquea este archivo, el resto del sitio sigue funcionando
+const AvisoDatos = lazy(() => import('./components/AvisoDatos'))
 
 function ProtectedAdmin() {
   const [auth, setAuth] = useState(null); // null=loading, true, false
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = almacenLocal.get("token");
     if (!token) { setAuth(false); return; }
 
-    fetch(`${API_URL}/api/auth/verify`, {
+    apiFetch(`${API_URL}/api/auth/verify`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => {
@@ -28,8 +33,8 @@ function ProtectedAdmin() {
       })
       .then(() => setAuth(true))
       .catch(() => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("adminUser");
+        almacenLocal.remove("token");
+        almacenLocal.remove("adminUser");
         setAuth(false);
       });
   }, []);
@@ -55,7 +60,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/admin" element={<ProtectedAdmin />} />
       </Routes>
-      <AvisoDatos />
+      <ErrorBoundary><Suspense fallback={null}><AvisoDatos /></Suspense></ErrorBoundary>
     </BrowserRouter>
   )
 }

@@ -1,14 +1,15 @@
 const { Router } = require("express");
-const { crearSugerencia, listarSugerencias, marcarLeida } = require("../services/sugerenciaService");
-const { authenticate } = require("../middlewares/authMiddleware");
+const { crearSugerencia, listarSugerencias, marcarLeida, eliminarSugerencia } = require("../services/sugerenciaService");
+const { authenticate, requireAdmin } = require("../middlewares/authMiddleware");
+const limiters = require("../middlewares/limiters");
 
 const router = Router();
 
 // POST /api/sugerencias — enviar sugerencia (público)
-router.post("/", async (req, res) => {
+router.post("/", limiters.sugerencia, async (req, res) => {
   try {
-    const { nombre, mensaje, acepta_datos } = req.body;
-    const result = await crearSugerencia({ nombre, mensaje, acepta_datos, ip: req.ip, user_agent: req.get("user-agent") });
+    const { nombre, mensaje, tipo, acepta_datos } = req.body;
+    const result = await crearSugerencia({ nombre, mensaje, tipo, acepta_datos, ip: req.ip, user_agent: req.get("user-agent") });
     res.status(201).json({ ok: true, id: result.id });
   } catch (err) {
     const status = err.status || 500;
@@ -37,6 +38,19 @@ router.patch("/:id/leida", authenticate, async (req, res) => {
   } catch (err) {
     const status = err.status || 500;
     res.status(status).json({ error: err.message || "Error al actualizar sugerencia" });
+  }
+});
+
+// DELETE /api/sugerencias/:id — eliminar un mensaje ya leído (solo admin)
+router.delete("/:id", authenticate, requireAdmin, async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) return res.status(400).json({ error: "ID inválido" });
+    await eliminarSugerencia(id);
+    res.json({ ok: true, id });
+  } catch (err) {
+    const status = err.status || 500;
+    res.status(status).json({ error: err.message || "Error al eliminar sugerencia" });
   }
 });
 

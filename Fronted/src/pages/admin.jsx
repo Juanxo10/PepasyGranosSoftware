@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_URL } from "../config";
+import { almacenLocal } from "../data/almacen";
+import { apiFetch } from "../data/api";
+import { useMenu } from "../data/menuData";
+import Productos from "../components/Productos";
+import Facturacion from "../components/Facturacion";
 
 const fmt = (n) => "$" + n.toLocaleString("es-CO");
 
@@ -393,6 +398,19 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 .btn-mark-read:hover{border-color:var(--g600);background:var(--g100);}
 .sug-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.2rem;flex-wrap:wrap;gap:.75rem;}
 .sug-filter-btn{border:1.5px solid var(--border);background:#fff;border-radius:999px;padding:.3rem .85rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;color:var(--muted);transition:all .15s;}
+.btn-delete-sug{border:1.5px solid #fca5a5;background:#fff;border-radius:8px;padding:.28rem .65rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:.72rem;font-weight:600;cursor:pointer;color:#b91c1c;transition:all .15s;white-space:nowrap;}
+.btn-delete-sug:hover{background:#fee2e2;border-color:#dc2626;}
+.sug-filters{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;}
+.sug-tipo{display:inline-flex;align-items:center;gap:.25rem;border-radius:999px;font-size:.62rem;font-weight:800;padding:.14rem .6rem;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;}
+.sug-tipo-sugerencia{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+.sug-tipo-queja{background:#ffedd5;color:#9a3412;border:1px solid #fdba74;}
+.sug-tipo-reclamo{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;}
+.sug-row-reclamo td:first-child{box-shadow:inset 3px 0 0 #dc2626;}
+.sug-row-queja td:first-child{box-shadow:inset 3px 0 0 #f97316;}
+.sug-row-sugerencia td:first-child{box-shadow:inset 3px 0 0 #fbbf24;}
+select.btn-historial option{color:#222;background:#fff;}
+.btn-editar-pagina{background:var(--gold);color:var(--g900);border:2px solid #fff;border-radius:999px;padding:.4rem 1rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:.78rem;font-weight:800;cursor:pointer;}
+.mobile-menu .btn-editar-pagina{width:100%;margin-bottom:.8rem;padding:.75rem;}
 .sug-filter-btn.active{background:var(--g800);color:#fff;border-color:var(--g800);}
 .sug-empty{text-align:center;padding:3rem;color:var(--muted);font-size:.9rem;}
 @media(max-width:768px){
@@ -493,32 +511,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 }
 `;
 
-const CARBOS_INV = ["Arroz integral", "Papa criolla", "Quinoa"];
-const TOPPINGS_INV = [
-  "Aguacate", "Champiñones", "Cherry", "Maíz", "Zanahoria", "Pepino",
-  "Guacamole", "Repollo morado", "Piña asada", "Mango", "Pico de gallo",
-  "Tomate cherry", "Nueces", "Nachos", "Brócoli", "Queso",
-];
-const PROTEINAS_INV = ["Pollo", "Atún", "Carne molida", "Falafel", "Huevo", "Lomo de res", "Cerdo"];
-const BEBIDAS_INV = ["Limonada", "Agua y limón"];
-const CAFETERIA_INV = [
-  { cat: "Brunch", items: ["Pizzeta pesto", "Pizzeta carne", "Picada especial", "Sopa de tomate"] },
-  { cat: "Emparedados", items: ["Emparedado de lomo", "Choripan", "Emparedado integral", "Emparedado de cerdo", "Emparedado de huevo", "Emparedado de salami"] },
-  { cat: "Desayunos", items: ["Criollito", "Hayaca", "Wraps de espinaca", "Wraps de cerdo", "Desayuno Llanero"] },
-  { cat: "Omelet", items: ["Omelet Opción 1", "Omelet Opción 2", "Omelet Opción 3"] },
-  { cat: "Montaditos", items: ["Montadito de huevo", "Montadito napolitano", "Montadito de carne"] },
-  { cat: "Bowls y Fruta", items: ["Bowl de yogurt", "Mini bowl de yogurt", "Bowl de avena", "Bowl de açaí", "Cuchareable de açaí", "Fruta fresca"] },
-  { cat: "Bebidas cafetería", items: ["Soda Hatsu", "Colombiano", "Capuchino"] },
-  { cat: "Combos", items: ["Hayaca + Chocolate", "Hayaca + Capuchino", "Hayaca + Aguapanela", "Hayaca + Colombiano", "Combo chocolate", "Combo aguapanela", "Croissant jamón y queso + capuchino", "Croissant arequipe + capuchino"] },
-];
-const INVENTARIO_GRUPOS = [
-  { cat: "Carbohidratos", items: CARBOS_INV },
-  { cat: "Toppings", items: TOPPINGS_INV },
-  { cat: "Proteínas", items: PROTEINAS_INV },
-  { cat: "Bebidas bowl", items: BEBIDAS_INV },
-  ...CAFETERIA_INV,
-];
-
 const FILTERS = [
   { key: "todos", label: "Todos" },
   { key: "nuevo", label: "Nuevos" },
@@ -553,6 +545,7 @@ export default function Admin() {
   const [sugerencias, setSugerencias] = useState([]);
   const [sugLoading, setSugLoading] = useState(false);
   const [sugSoloNuevas, setSugSoloNuevas] = useState(false);
+  const [sugTipo, setSugTipo] = useState("todos");
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
   const [formData, setFormData] = useState({ nombre: "", email: "", password: "", rol: "empleado" });
@@ -580,15 +573,17 @@ export default function Admin() {
   const [soundReady, setSoundReady] = useState(false); // true = audio desbloqueado
 
   const navigate = useNavigate();
+  const datosMenu = useMenu();
+  const [invTab, setInvTab] = useState("disponibilidad"); // "disponibilidad" | "productos"
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("adminUser");
+    almacenLocal.remove("token");
+    almacenLocal.remove("adminUser");
     navigate("/login");
   };
 
   useEffect(() => {
-    fetch(`${API_URL}/api/tienda/estado`)
+    apiFetch(`${API_URL}/api/tienda/estado`)
       .then((r) => r.json())
       .then((d) => setTiendaAbierta(d.abierto))
       .catch(() => setTiendaAbierta(false));
@@ -603,7 +598,7 @@ export default function Admin() {
         setConfirmModal(null);
         setCajaCargando(true);
         try {
-          const res = await fetch(`${API_URL}/api/tienda/estado`, { method: "PATCH", headers: authHeaders });
+          const res = await apiFetch(`${API_URL}/api/tienda/estado`, { method: "PATCH", headers: authHeaders });
           const d = await res.json();
           setTiendaAbierta(d.abierto);
         } catch (err) {
@@ -615,7 +610,7 @@ export default function Admin() {
   };
 
   const fetchProductos = () => {
-    fetch(`${API_URL}/api/tienda/productos`)
+    apiFetch(`${API_URL}/api/tienda/productos`)
       .then((r) => r.json())
       .then((d) => setProductosDesactivados(new Set(d.desactivados)))
       .catch(() => {});
@@ -626,7 +621,7 @@ export default function Admin() {
     const ejecutar = async () => {
       setInvCargando(true);
       try {
-        const res = await fetch(`${API_URL}/api/tienda/productos/${encodeURIComponent(nombre)}`, {
+        const res = await apiFetch(`${API_URL}/api/tienda/productos/${encodeURIComponent(nombre)}`, {
           method: "PATCH",
           headers: authHeaders,
         });
@@ -690,7 +685,7 @@ export default function Admin() {
   };
 
   const fetchOrders = () => {
-    fetch(`${API_URL}/api/pedidos?_=${Date.now()}`)
+    apiFetch(`${API_URL}/api/pedidos?_=${Date.now()}`)
       .then((r) => r.json())
       .then((data) => {
         setOrders(data);
@@ -755,7 +750,7 @@ export default function Admin() {
     if (statsDesde) params.set("desde", statsDesde);
     if (statsHasta) params.set("hasta", statsHasta);
     const qs = params.toString();
-    fetch(`${API_URL}/api/pedidos/estadisticas${qs ? `?${qs}` : ""}`)
+    apiFetch(`${API_URL}/api/pedidos/estadisticas${qs ? `?${qs}` : ""}`)
       .then((r) => r.json())
       .then((data) => { setStats(data); setStatsLoading(false); })
       .catch((err) => { console.error("Error al cargar estadísticas:", err); setStatsLoading(false); });
@@ -766,14 +761,14 @@ export default function Admin() {
     fetchStats();
   }, [view]);
 
-  const token = localStorage.getItem("token");
-  const adminUser = JSON.parse(localStorage.getItem("adminUser") || "{}");
+  const token = almacenLocal.get("token");
+  const adminUser = JSON.parse(almacenLocal.get("adminUser") || "{}");
   const isAdmin = adminUser.rol === "admin";
   const authHeaders = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
 
   const fetchStaff = () => {
     setStaffLoading(true);
-    fetch(`${API_URL}/api/staff`, { headers: { Authorization: `Bearer ${token}` } })
+    apiFetch(`${API_URL}/api/staff`, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((data) => { setStaffList(data); setStaffLoading(false); })
       .catch(() => setStaffLoading(false));
@@ -784,7 +779,7 @@ export default function Admin() {
   const fetchSugerencias = (soloNuevas = false) => {
     setSugLoading(true);
     const qs = soloNuevas ? "?noLeidas=true" : "";
-    fetch(`${API_URL}/api/sugerencias${qs}`, { headers: { Authorization: `Bearer ${token}` } })
+    apiFetch(`${API_URL}/api/sugerencias${qs}`, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((data) => { setSugerencias(Array.isArray(data) ? data : []); setSugLoading(false); })
       .catch(() => setSugLoading(false));
@@ -795,8 +790,15 @@ export default function Admin() {
   useEffect(() => { if (view === "inventario") fetchProductos(); }, [view]);
 
   const marcarLeida = async (id) => {
-    await fetch(`${API_URL}/api/sugerencias/${id}/leida`, { method: "PATCH", headers: { Authorization: `Bearer ${token}` } });
+    await apiFetch(`${API_URL}/api/sugerencias/${id}/leida`, { method: "PATCH", headers: { Authorization: `Bearer ${token}` } });
     setSugerencias((prev) => prev.map((s) => s.id === id ? { ...s, leida: true } : s));
+  };
+
+  const eliminarSugerencia = async (id) => {
+    if (!window.confirm("¿Eliminar este mensaje? No se puede deshacer.")) return;
+    const res = await apiFetch(`${API_URL}/api/sugerencias/${id}`, { method: "DELETE", headers: authHeaders });
+    if (res.ok) setSugerencias((prev) => prev.filter((s) => s.id !== id));
+    else alert((await res.json().catch(() => ({}))).error || "No se pudo eliminar");
   };
 
   const openCreateModal = () => {
@@ -819,7 +821,7 @@ export default function Admin() {
     try {
       const url = editingUser ? `${API_URL}/api/staff/${editingUser.id}` : `${API_URL}/api/staff`;
       const method = editingUser ? "PUT" : "POST";
-      const res = await fetch(url, { method, headers: authHeaders, body: JSON.stringify(formData) });
+      const res = await apiFetch(url, { method, headers: authHeaders, body: JSON.stringify(formData) });
       const data = await res.json();
       if (!res.ok) { setFormError(data.error || "Error al guardar"); setFormSaving(false); return; }
       setShowModal(false);
@@ -830,7 +832,7 @@ export default function Admin() {
 
   const toggleUser = async (id) => {
     try {
-      await fetch(`${API_URL}/api/staff/${id}/toggle`, { method: "PATCH", headers: authHeaders });
+      await apiFetch(`${API_URL}/api/staff/${id}/toggle`, { method: "PATCH", headers: authHeaders });
       fetchStaff();
     } catch (err) { console.error(err); }
   };
@@ -838,7 +840,7 @@ export default function Admin() {
   const changeStatus = async (id, val) => {
     setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status: val } : o)));
     try {
-      await fetch(`${API_URL}/api/pedidos/${id}/estado`, {
+      await apiFetch(`${API_URL}/api/pedidos/${id}/estado`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ estado: val }),
@@ -983,6 +985,7 @@ export default function Admin() {
   const ingresos = todayOrders.filter((o) => o.status !== "cancelado").reduce((s, o) => s + o.total, 0);
   const histIngresos = histFiltered.filter((o) => o.status !== "cancelado").reduce((s, o) => s + o.total, 0);
 
+
   return (
     <>
       <style>{CSS}</style>
@@ -1032,6 +1035,8 @@ export default function Admin() {
             {cajaCargando ? "…" : tiendaAbierta ? "Caja abierta" : "Caja cerrada"}
           </button>
         )}
+        {isAdmin && <button className="btn-editar-pagina" onClick={() => navigate("/?editar=1")}>Editar mi página</button>}
+        {isAdmin && <button className={`mobile-nav-btn${view==="facturacion"?" active":""}`} onClick={() => { setView(view==="facturacion"?"hoy":"facturacion"); setMobileMenuOpen(false); }}>Facturación</button>}
         {isAdmin && <button className={`mobile-nav-btn${view==="sugerencias"?" active":""}`} onClick={() => { setView(view==="sugerencias"?"hoy":"sugerencias"); setMobileMenuOpen(false); }}>Sugerencias</button>}
         {isAdmin && <button className={`mobile-nav-btn${view==="usuarios"?" active":""}`} onClick={() => { setView(view==="usuarios"?"hoy":"usuarios"); setSearch(""); setFilterStatus("todos"); setMobileMenuOpen(false); }}>Usuarios</button>}
         {isAdmin && <button className={`mobile-nav-btn${view==="stats"?" active":""}`} onClick={() => { setView(view==="stats"?"hoy":"stats"); setSearch(""); setFilterStatus("todos"); setMobileMenuOpen(false); }}>Estadísticas</button>}
@@ -1050,6 +1055,8 @@ export default function Admin() {
         </div>
         {/* Botones desktop */}
         <div className="nav-right">
+          {isAdmin && <button className="btn-editar-pagina" onClick={() => navigate("/?editar=1")}>Editar mi página</button>}
+          {isAdmin && <button className={`btn-historial${view==="facturacion"?" active":""}`} onClick={() => setView(view==="facturacion"?"hoy":"facturacion")}>{view==="facturacion"?"Volver":"Facturación"}</button>}
           {isAdmin && <button className={`btn-historial${view==="sugerencias"?" active":""}`} onClick={() => setView(view==="sugerencias"?"hoy":"sugerencias")}>{view==="sugerencias"?"Volver":"Sugerencias"}</button>}
           {isAdmin && <button className={`btn-historial${view==="usuarios"?" active":""}`} onClick={() => { setView(view==="usuarios"?"hoy":"usuarios"); setSearch(""); setFilterStatus("todos"); }}>{view==="usuarios"?"Volver":"Usuarios"}</button>}
           {isAdmin && <button className={`btn-historial${view==="stats"?" active":""}`} onClick={() => { setView(view==="stats"?"hoy":"stats"); setSearch(""); setFilterStatus("todos"); }}>{view==="stats"?"Volver":"Estadísticas"}</button>}
@@ -1618,11 +1625,18 @@ export default function Admin() {
         )}
       </>)}
 
+      {view === "facturacion" && isAdmin && (
+        <div className="stats-page">
+          <h2>Facturación — extracto de ventas</h2>
+          <Facturacion token={token} />
+        </div>
+      )}
+
       {/* SUGERENCIAS */}
       {view === "sugerencias" && (
         <div className="sug-page">
           <div className="sug-header">
-            <h2>Sugerencias de clientes</h2>
+            <h2>Sugerencias, quejas y reclamos</h2>
             <div style={{ display: "flex", gap: ".5rem", flexWrap: "wrap" }}>
               <button
                 className={`sug-filter-btn${!sugSoloNuevas ? " active" : ""}`}
@@ -1635,15 +1649,24 @@ export default function Admin() {
             </div>
           </div>
 
+          <div className="sug-filters">
+            {[["todos", "Todos"], ["sugerencia", "Sugerencias"], ["queja", "Quejas"], ["reclamo", "Reclamos"]].map(([k, label]) => (
+              <button key={k} className={`sug-filter-btn${sugTipo === k ? " active" : ""}`} onClick={() => setSugTipo(k)}>
+                {label} ({k === "todos" ? sugerencias.length : sugerencias.filter((s) => s.tipo === k).length})
+              </button>
+            ))}
+          </div>
+
           {sugLoading ? (
             <div className="stats-loading">Cargando sugerencias...</div>
-          ) : !sugerencias.length ? (
-            <div className="sug-empty">No hay sugerencias{sugSoloNuevas ? " sin leer" : ""} aún.</div>
+          ) : !sugerencias.some((s) => sugTipo === "todos" || s.tipo === sugTipo) ? (
+            <div className="sug-empty">No hay mensajes{sugSoloNuevas ? " sin leer" : ""} aún.</div>
           ) : (
             <div className="sug-table-wrap">
               <table className="sug-table">
                 <thead>
                   <tr>
+                    <th>Tipo</th>
                     <th>Nombre</th>
                     <th>Mensaje</th>
                     <th className="col-sug-date">Fecha</th>
@@ -1652,8 +1675,9 @@ export default function Admin() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sugerencias.map((s) => (
-                    <tr key={s.id}>
+                  {sugerencias.filter((s) => sugTipo === "todos" || s.tipo === sugTipo).map((s) => (
+                    <tr key={s.id} className={`sug-row-${s.tipo}`}>
+                      <td><span className={`sug-tipo sug-tipo-${s.tipo}`}>{s.tipo}</span></td>
                       <td>
                         {s.nombre
                           ? <span className="sug-nombre">{s.nombre}</span>
@@ -1678,6 +1702,7 @@ export default function Admin() {
                             Marcar leída
                           </button>
                         )}
+                        {s.leida && isAdmin && <button className="btn-delete-sug" onClick={() => eliminarSugerencia(s.id)}>Eliminar</button>}
                       </td>
                     </tr>
                   ))}
@@ -1780,8 +1805,22 @@ export default function Admin() {
       {/* INVENTARIO */}
       {view === "inventario" && (
         <div className="inv-page">
-          <h2>Inventario — Disponibilidad de productos</h2>
-          {INVENTARIO_GRUPOS.map(({ cat, items }) => (
+          <h2>Inventario</h2>
+          {isAdmin && (
+            <div className="sug-filters">
+              <button className={`sug-filter-btn${invTab === "disponibilidad" ? " active" : ""}`} onClick={() => setInvTab("disponibilidad")}>Disponibilidad</button>
+              <button className={`sug-filter-btn${invTab === "productos" ? " active" : ""}`} onClick={() => setInvTab("productos")}>Productos</button>
+            </div>
+          )}
+          {!datosMenu && <div className="stats-loading">Cargando menú...</div>}
+          {datosMenu && isAdmin && invTab === "productos" && <Productos token={token} datos={datosMenu} />}
+          {datosMenu && (!isAdmin || invTab === "disponibilidad") && [
+            { cat: "Bases", items: datosMenu.bases },
+            { cat: "Toppings", items: datosMenu.toppings },
+            { cat: "Proteínas", items: datosMenu.proteinas.map((p) => p.name) },
+            { cat: "Bebidas bowl", items: datosMenu.bebidas },
+            ...datosMenu.menu.map((c) => ({ cat: c.cat, items: c.items.map((i) => i.name) })),
+          ].map(({ cat, items }) => (
             <div key={cat} className="inv-section">
               <div className="inv-section-title">{cat}</div>
               <div className="inv-grid">
