@@ -5,7 +5,7 @@ import Navbar from "../components/Navbar";
 import { API_URL } from "../config";
 import { useMenu } from "../data/menuData";
 import { MENU_VACIO, calcBowlPrice } from "../data/precios";
-import { almacenLocal } from "../data/almacen";
+import { almacenSesion } from "../data/almacen";
 
 const fmt = (n) => "$" + n.toLocaleString("es-CO");
 
@@ -212,9 +212,9 @@ function Linea({ nombre, detalle, precio, cant, onMas, onMenos }) {
 // ["Cherry","Cherry","Maíz"] -> "Cherry ×2, Maíz"
 const resumir = (lista) => [...new Set(lista)].map((n) => { const c = lista.filter((x) => x === n).length; return c > 1 ? `${n} ×${c}` : n; }).join(", ");
 
-// Pedido sin enviar (al volver del pago o recargar la página)
+// Pedido sin enviar: sobrevive recargar y volver del pago, no una visita nueva
 const leerPedido = () => {
-  try { const p = JSON.parse(almacenLocal.get("pepas_order")); return { ...p, bowls: Array.isArray(p?.bowls) ? p.bowls : [] }; }
+  try { const p = JSON.parse(almacenSesion.get("pepas_order")); return { ...p, bowls: Array.isArray(p?.bowls) ? p.bowls : [] }; }
   catch { return { bowls: [] }; }
 };
 
@@ -345,13 +345,13 @@ export default function Menu() {
 
   useEffect(() => {
     if (!datos) return;
-    if (cuenta) almacenLocal.set("pepas_order", orden);
-    else almacenLocal.remove("pepas_order");
+    if (cuenta) almacenSesion.set("pepas_order", orden);
+    else almacenSesion.remove("pepas_order");
   }, [datos, cuenta, orden]);
 
   const irAPago = () => {
     if (!cuenta) { alert("Agrega al menos un bowl o un producto adicional."); return; }
-    almacenLocal.set("pepas_order", orden);
+    almacenSesion.set("pepas_order", orden);
     navigate("/pago");
   };
 

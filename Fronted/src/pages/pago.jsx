@@ -118,7 +118,7 @@ export default function Pago() {
 
   useEffect(() => {
     try {
-      const raw = almacenLocal.get("pepas_order");
+      const raw = almacenSesion.get("pepas_order");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (!parsed?.bowls?.length && !Object.keys(parsed?.extraItems ?? {}).length) {
@@ -264,7 +264,7 @@ export default function Pago() {
       }
 
       try {
-        almacenLocal.remove("pepas_order");
+        almacenSesion.remove("pepas_order");
       } catch (_) {
         // noop
       }
@@ -340,7 +340,7 @@ export default function Pago() {
       }
 
       try {
-        almacenLocal.remove("pepas_order");
+        almacenSesion.remove("pepas_order");
       } catch (_) {
         // noop
       }
