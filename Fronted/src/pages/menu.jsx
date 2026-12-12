@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import BowlVista from "../components/BowlVista";
 import Navbar from "../components/Navbar";
 import { API_URL } from "../config";
 import { useMenu } from "../data/menuData";
@@ -17,8 +18,8 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 .home-btn{background:rgba(255,255,255,.1);color:#fff;border:none;border-radius:8px;padding:.38rem .9rem;font-family:'Plus Jakarta Sans',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;transition:background .15s;display:flex;align-items:center;gap:.4rem;white-space:nowrap;}
 .home-btn:hover{background:rgba(255,255,255,.18);}
 .dot{width:7px;height:7px;background:var(--g900);border-radius:50%;}
-.layout{display:grid;grid-template-columns:1fr 340px;max-width:1100px;margin:0 auto;}
-.left-panel{padding:1.5rem 1.5rem 7rem;border-right:1px solid var(--border);}
+nav.glass-nav>div{max-width:none;}
+.left-panel{padding:1.5rem 1.5rem 7rem;min-width:0;}
 .sec-label{font-size:.65rem;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.7rem;display:block;}
 .always-row{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.5rem;}
 .tag-ck{display:flex;align-items:center;gap:.4rem;background:var(--g800);color:#fff;border-radius:999px;padding:.35rem .9rem;font-size:.8rem;font-weight:600;cursor:pointer;user-select:none;border:2px solid var(--g800);transition:all .15s;}
@@ -30,46 +31,11 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 .sec-num{width:26px;height:26px;border-radius:50%;background:var(--g800);color:#fff;font-size:.8rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 .sec-title{font-size:.95rem;font-weight:700;}
 .sec-hint{font-size:.68rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:.1rem;}
-.pill-grid{display:flex;flex-wrap:wrap;gap:.5rem;}
-.pill{display:flex;align-items:center;gap:.4rem;border:1.5px solid var(--border);border-radius:999px;padding:.38rem .85rem;cursor:pointer;font-size:.82rem;font-weight:500;background:#fff;color:var(--text);transition:all .15s;user-select:none;}
-.pk{width:14px;height:14px;border-radius:50%;border:1.5px solid #bbb;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.55rem;color:transparent;transition:all .15s;}
-.pill.sel{border-color:var(--g600);background:var(--g100);color:var(--g800);font-weight:600;}
-.pill.sel .pk{background:var(--g600);border-color:var(--g600);color:#fff;}
 .cp{background:var(--g800);color:#fff;border-radius:999px;font-size:.7rem;font-weight:700;padding:.15rem .55rem;margin-left:.4rem;}
 .cp.full{background:var(--gold);color:var(--g900);}
-.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;}
-.pc{border:1.5px solid var(--border);border-radius:10px;padding:.75rem .9rem;cursor:pointer;background:#fff;transition:all .15s;user-select:none;}
-.pc.sel{border-color:var(--g600);background:var(--g100);}
-.pn{font-size:.85rem;font-weight:600;display:block;}
-.pp{font-size:.78rem;color:var(--g600);font-weight:600;display:block;margin-top:.15rem;}
-.pc.sel .pn{color:var(--g800);}
-.add-wrap{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--border);padding:1rem 1.5rem;margin:0 -1.5rem;}
 .add-btn{width:100%;padding:.85rem;background:var(--g800);color:#fff;border:none;border-radius:12px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.95rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.5rem;transition:all .15s;}
 .add-btn:hover{background:var(--g700);}
 .plus-ic{width:20px;height:20px;background:rgba(255,255,255,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.1rem;line-height:1;}
-.rp{background:#fff;display:flex;flex-direction:column;border-left:1px solid var(--border);position:sticky;top:96px;height:calc(100vh - 96px);overflow:hidden;}
-.rt{padding:1.1rem 1.3rem .8rem;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;}
-.rt h3{font-size:1rem;font-weight:700;}
-.rt .sub{font-size:.75rem;color:var(--muted);margin-top:.1rem;}
-.olist{flex:1;overflow-y:auto;padding:.8rem 1.3rem;display:flex;flex-direction:column;gap:.75rem;}
-.bc{border:1.5px solid var(--border);border-radius:12px;padding:.9rem 1rem;position:relative;}
-.bn{position:absolute;top:-.55rem;left:.8rem;background:var(--g600);color:#fff;font-size:.65rem;font-weight:700;padding:.1rem .55rem;border-radius:999px;}
-.bclose{position:absolute;top:.6rem;right:.7rem;background:#f5f3ef;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-size:.75rem;color:var(--muted);display:flex;align-items:center;justify-content:center;}
-.bcarb{font-size:.92rem;font-weight:700;margin:.3rem 0 .5rem;}
-.btags{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.6rem;}
-.bt{background:var(--g100);color:var(--g800);border-radius:6px;font-size:.7rem;font-weight:600;padding:.15rem .45rem;}
-.bt.p{background:#fff3e0;color:#b45309;}
-.bt.b{background:#e8f0fe;color:#3730a3;}
-.bprice{font-size:.9rem;font-weight:700;}
-.cbtn{border:1.5px dashed var(--border);border-radius:12px;padding:.85rem;cursor:pointer;background:transparent;width:100%;font-family:'Plus Jakarta Sans',sans-serif;font-size:.85rem;font-weight:600;color:var(--g600);display:flex;align-items:center;justify-content:center;gap:.4rem;transition:all .15s;}
-.cbtn:hover{border-color:var(--g600);background:var(--g100);}
-.rf{border-top:1px solid var(--border);padding:1rem 1.3rem;}
-.pr{display:flex;justify-content:space-between;font-size:.82rem;color:var(--muted);margin-bottom:.4rem;}
-.pr.tot{color:var(--text);font-weight:700;font-size:1rem;border-top:1px solid var(--border);padding-top:.6rem;margin-top:.2rem;}
-.cfbtn{width:100%;padding:.9rem;background:var(--g800);color:#fff;border:none;border-radius:12px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.9rem;font-weight:700;cursor:pointer;transition:all .15s;}
-.cfbtn:hover{background:var(--g700);}
-.abowl-btn{width:100%;padding:.7rem;background:transparent;color:var(--g600);border:1.5px dashed var(--g400);border-radius:12px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;margin-bottom:.6rem;display:flex;align-items:center;justify-content:center;gap:.4rem;}
-.abowl-btn:hover{background:var(--g100);border-color:var(--g600);}
 .cafgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:.55rem;}
 .caf-item{border:1.5px solid var(--border);border-radius:10px;padding:.75rem .9rem;background:#fff;display:flex;flex-direction:column;gap:.3rem;}
 .caf-item.sel{border-color:var(--g600);background:var(--g100);}
@@ -79,7 +45,6 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 .qt-btn{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--border);background:#fff;cursor:pointer;font-size:1.1rem;line-height:1;display:flex;align-items:center;justify-content:center;color:var(--g800);font-weight:700;}
 .qt-btn:hover{border-color:var(--g600);background:var(--g100);}
 .qt-val{font-size:.88rem;font-weight:700;min-width:16px;text-align:center;}
-.bt.caf{background:#fdf0ff;color:#6b21a8;}
 .acc-head{display:flex;align-items:center;justify-content:space-between;padding:.7rem .9rem;background:var(--g100);border:1.5px solid var(--border);border-radius:10px;cursor:pointer;margin-bottom:.5rem;user-select:none;transition:all .15s;}
 .acc-head:hover{border-color:var(--g400);background:var(--g200);}
 .acc-head.open{border-color:var(--g600);background:var(--g200);border-radius:10px 10px 0 0;margin-bottom:0;}
@@ -95,23 +60,163 @@ body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--cream);color:va
 .closed-sub{font-size:.95rem;color:var(--muted);line-height:1.65;max-width:38ch;margin:0 auto 2rem;}
 .closed-badge{display:inline-flex;align-items:center;gap:.5rem;background:#fee2e2;color:#991b1b;border:1.5px solid #fca5a5;border-radius:999px;padding:.45rem 1.1rem;font-size:.82rem;font-weight:700;margin-bottom:1.6rem;}
 .closed-badge .cd{width:8px;height:8px;border-radius:50%;background:#991b1b;}
-@media(max-width:720px){.layout{grid-template-columns:1fr;}.rp{position:static;height:auto;border-left:none;border-top:1px solid var(--border);}.pgrid{grid-template-columns:repeat(2,1fr);}.home-btn{padding:.32rem .65rem;font-size:.72rem;}.bowl-badge{font-size:.7rem;padding:.25rem .7rem;}.cafgrid{grid-template-columns:1fr;}}
-.pill.disabled{opacity:.5;cursor:not-allowed;background:#f5f3ef;border-color:var(--border);color:var(--muted);}
-.pill-remove{margin-left:auto;padding-left:.4rem;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.85rem;line-height:1;opacity:.6;transition:opacity .15s;}
-.pill:hover .pill-remove{opacity:1;}
-.pc-remove{position:absolute;top:.35rem;right:.4rem;background:rgba(0,0,0,.07);border:none;border-radius:50%;width:18px;height:18px;cursor:pointer;font-size:.7rem;color:var(--muted);display:flex;align-items:center;justify-content:center;transition:background .15s;}
-.pc-remove:hover{background:rgba(220,38,38,.15);color:#dc2626;}
-.pc{position:relative;}
-.pill.disabled .pk{background:transparent;border-color:#ccc;}
-.pc.disabled{opacity:.5;cursor:not-allowed;background:#f9f7f5;border-color:var(--border);}
-.pc.disabled .pn{color:var(--muted);}
-.pc.disabled .pp{color:var(--muted);}
+@media(max-width:720px){.home-btn{padding:.32rem .65rem;font-size:.72rem;}.bowl-badge{font-size:.7rem;padding:.25rem .7rem;}.cafgrid{grid-template-columns:1fr;}}
+.op-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:.6rem;}
+.op{position:relative;}
+.op-btn{width:100%;height:100%;min-height:56px;display:flex;align-items:center;gap:.5rem;text-align:left;background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:.5rem .65rem;font-family:inherit;color:var(--text);cursor:pointer;transition:border-color .15s,background .15s,box-shadow .15s;}
+.op-btn:hover:not(:disabled){border-color:var(--g400);box-shadow:0 3px 10px rgba(26,46,27,.08);}
+.op-btn:active:not(:disabled){transform:scale(.985);}
+.op-btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+.op.sel .op-btn{border-color:var(--g600);background:var(--g100);box-shadow:inset 0 0 0 1px var(--g600);}
+.op.quita .op-btn{padding-right:2rem;}
+.op-check{flex-shrink:0;min-width:24px;height:24px;border-radius:999px;border:2px solid #c9c9bf;background:#fff;color:#fff;font-size:.72rem;font-weight:800;display:flex;align-items:center;justify-content:center;}
+.op.sel .op-check{background:var(--g600);border-color:var(--g600);}
+.op-check.varios{background:var(--gold)!important;border-color:var(--gold)!important;color:var(--g900);padding:0 .3rem;}
+.op-txt{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;}
+.op-nom{font-size:.84rem;font-weight:600;line-height:1.2;overflow-wrap:anywhere;}
+.op.sel .op-nom{font-weight:700;color:var(--g800);}
+.op-precio{font-size:.76rem;font-weight:600;color:var(--g600);}
+.op-btn:disabled{cursor:not-allowed;background:#f7f5f1;}
+.op-btn:disabled .op-nom{color:var(--muted);text-decoration:line-through;}
+.op-x{position:absolute;top:0;right:0;width:36px;height:100%;border:none;background:none;color:var(--muted);font-size:.85rem;font-weight:700;cursor:pointer;border-radius:0 14px 14px 0;}
+.op-x:hover{color:#dc2626;}
+/* Tu bowl: barra compacta arriba (celular y tablet) */
+/* Tu pedido: tarjeta fija en PC; barra abajo + hoja en celular */
+.pd-aside{display:none;}
+.pd{background:#fff;border:1px solid var(--border);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 4px 18px rgba(26,46,27,.07);}
+.pd h3{font-size:1.05rem;font-weight:800;padding:1rem 1.2rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.pd-lines{padding:.3rem 1.2rem;max-height:calc(100vh - 430px);min-height:120px;overflow-y:auto;}
+.pd-vacio{color:var(--muted);font-size:.86rem;line-height:1.5;text-align:center;padding:1.8rem 0;}
+.pd-line{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.8rem 0;border-bottom:1px solid #f0ede8;}
+.pd-line:last-child{border-bottom:none;}
+.pd-n{font-size:.88rem;font-weight:700;line-height:1.25;}
+.pd-d{font-size:.74rem;color:var(--muted);line-height:1.4;margin-top:.15rem;}
+.pd-p{font-size:.82rem;font-weight:700;color:var(--g600);margin-top:.2rem;}
+.pd-step{display:flex;align-items:center;flex-shrink:0;border:1.5px solid var(--g400);border-radius:999px;background:var(--g100);}
+.pd-step button{width:34px;height:34px;border:none;background:none;color:var(--g800);font-size:1.15rem;font-weight:700;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+.pd-step button:hover{background:var(--g200);}
+.pd-step span{min-width:1.3rem;text-align:center;font-size:.88rem;font-weight:800;}
+.pd-tot{padding:1rem 1.2rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:.4rem;}
+.pd-row{display:flex;justify-content:space-between;font-size:.84rem;color:var(--muted);}
+.pd-row.big{color:var(--text);font-size:1.08rem;font-weight:800;margin-top:.2rem;}
+.pd-go{margin-top:.6rem;width:100%;min-height:50px;background:var(--g800);color:#fff;border:none;border-radius:12px;font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:background .15s;}
+.pd-go:hover{background:var(--g700);}
+.pd-go:disabled{background:#e6e2da;color:var(--muted);cursor:not-allowed;}
+.pd-mas{min-height:44px;background:none;border:none;color:var(--g800);font:700 .9rem 'Plus Jakarta Sans',sans-serif;text-decoration:underline;cursor:pointer;}
+.pd-x{width:44px;height:44px;margin:-.6rem -.8rem -.6rem 0;background:none;border:none;font-size:1.1rem;color:var(--text);cursor:pointer;}
+.pd-bar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:1rem 1rem calc(.75rem + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--cream) 35%);pointer-events:none;}
+.pd-bar>*{pointer-events:auto;}
+.pd-bar .add-btn,.pd-ver{min-height:54px;border-radius:14px;box-shadow:0 6px 20px rgba(26,46,27,.28);}
+.pd-ver{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.7rem 1.1rem;border:none;background:var(--gold);color:var(--g900);font:800 .95rem 'Plus Jakarta Sans',sans-serif;cursor:pointer;}
+.pd-ver>span{display:flex;align-items:center;gap:.6rem;}
+.pd-cuenta{min-width:26px;height:26px;padding:0 .4rem;border-radius:999px;background:var(--g900);color:#fff;font-size:.82rem;display:inline-flex;align-items:center;justify-content:center;}
+.pd-btns{display:flex;gap:.6rem;max-width:640px;margin:0 auto;}
+.pd-btns.dos .pd-ver{width:auto;flex-shrink:0;}
+.pd-btns.dos .pd-largo{display:none;}
+.pd-btns .plus-ic{flex-shrink:0;}
+.pd-btns.dos .add-btn{padding:.7rem .8rem;}
+.pd-aviso{width:fit-content;max-width:100%;margin:0 auto .5rem;padding:.55rem 1rem;border-radius:999px;background:#fff;font-size:.86rem;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.18);animation:pd-up .2s ease-out;}
+.pd-aviso::before{content:"✓ ";color:var(--g600);}
+.pd-hoja{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:560px;max-height:88dvh;padding:0;border:none;border-radius:20px 20px 0 0;overflow:hidden;color:var(--text);animation:pd-up .22s ease-out;}
+.pd-hoja[open]{display:flex;flex-direction:column;}
+.pd-hoja::backdrop{background:rgba(15,25,15,.6);}
+.pd-hoja .pd{border:none;border-radius:0;min-height:0;}
+.pd-hoja .pd-lines{flex:1;max-height:none;min-height:0;overscroll-behavior:contain;}
+.pd-hoja .pd-step button{width:42px;height:42px;}
+.pd-hoja .pd-tot{padding-bottom:calc(1rem + env(safe-area-inset-bottom));}
+html:has(.pd-hoja[open]){overflow:hidden;}
+@keyframes pd-up{from{transform:translateY(40px);opacity:0;}}
+@media(prefers-reduced-motion:reduce){.pd-hoja,.pd-aviso{animation:none;}}
+.tb{position:sticky;top:72px;z-index:20;display:flex;align-items:center;gap:1rem;background:var(--cream);border-bottom:1px solid var(--border);padding:.6rem 1.5rem;box-shadow:0 6px 14px -10px rgba(26,46,27,.35);}
+.tb .bv{width:112px;margin:0;flex-shrink:0;}
+.tb .bv-in::after{box-shadow:inset 3px 5px 9px rgba(25,14,4,.5),inset -2px -3px 7px rgba(25,14,4,.3);}
+.tb.sin-bowl{display:none;}
+.tb-bowl{flex:1;min-width:0;display:flex;align-items:center;gap:1rem;}
+.tb-info{flex:1;min-width:0;}
+.tb-tit{font-size:1rem;font-weight:800;}
+.tb-mini{font-size:.76rem;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:.1rem 0 .25rem;}
+.tb-precio{font-size:1.05rem;font-weight:800;color:var(--g600);}
+.tb-lista,.tb-add{display:none;}
+@media(min-width:768px){.tb{top:96px;}.tb .bv{width:140px;}}
+/* PC: tres columnas, con el bowl siempre a la vista */
+@media(min-width:1080px){
+.layout{padding:0 clamp(1rem,5vw,7rem);}
+.armar{display:grid;grid-template-columns:minmax(0,1fr) clamp(430px,34vw,560px);gap:clamp(1rem,2.5vw,3rem);}
+.left-panel{padding:1.6rem 0 2rem;}
+.tb,.tb.sin-bowl{order:2;top:96px;max-height:calc(100vh - 96px);align-self:start;display:flex;flex-direction:column;align-items:stretch;gap:1rem;border:none;box-shadow:none;background:none;padding:1.6rem 4px 1.2rem;overflow-y:auto;scrollbar-width:none;}
+.tb-bowl{flex:none;gap:1.3rem;background:#fff;border:1px solid var(--border);border-radius:18px;padding:1.1rem 1.2rem;box-shadow:0 4px 18px rgba(26,46,27,.07);}
+.tb .bv{width:clamp(180px,15vw,230px);}
+.tb .bv-in::after{box-shadow:inset 5px 8px 15px rgba(25,14,4,.55),inset -3px -5px 11px rgba(25,14,4,.35);}
+.tb-mini{display:none;}
+.tb-cab{display:flex;justify-content:space-between;align-items:baseline;}
+.tb-lista{display:block;list-style:none;margin:.3rem 0 .7rem;}
+.tb-lista li{display:flex;justify-content:space-between;gap:.8rem;font-size:.76rem;padding:.28rem 0;border-bottom:1px solid #f0ede8;color:var(--muted);}
+.tb-lista b{color:var(--text);font-weight:600;text-align:right;}
+.tb-lista li.falta b{color:#b45309;}
+.tb-add{display:flex;padding:.7rem;}
+.pd-aside{display:flex;flex:0 1 auto;min-height:330px;}
+.pd-aside .pd{flex:1;min-width:0;}
+.pd-aside .pd-lines{max-height:none;min-height:90px;flex:1 1 auto;}
+.pd-aside .pd h3{padding:.75rem 1.2rem;}
+.pd-aside .pd-tot{padding:.8rem 1.2rem;gap:.3rem;}
+.pd-aside .pd-vacio{padding:1rem 0;}
+.pd-bar{display:none;}
+}
+@media(max-width:720px){.left-panel{padding:1rem 1rem 7rem;}.tb{padding:.5rem 1rem;gap:.8rem;}.tb .bv{width:132px;}.sec-card{padding:1rem .85rem;}.mode-selector{margin-bottom:1rem;}}
+@media(max-width:480px){.op-grid{grid-template-columns:1fr 1fr;gap:.5rem;}.op-btn{padding:.5rem .6rem;gap:.5rem;}.op-nom{font-size:.82rem;}.op.quita .op-btn{padding-right:2rem;}.op-x{width:36px;}}
+@media(prefers-reduced-motion:reduce){.op-btn{transition:none;}}
 .caf-item.disabled{opacity:.55;background:#faf9f7;border-color:var(--border);}
 .no-stock-tag{font-size:.6rem;font-weight:700;color:#991b1b;background:#fee2e2;border-radius:999px;padding:.1rem .45rem;white-space:nowrap;}
 .mode-selector{display:flex;gap:.5rem;margin-bottom:1.5rem;background:var(--g100);border-radius:12px;padding:.3rem;border:1px solid var(--border);}
 .mode-btn{flex:1;padding:.6rem 1rem;border:none;border-radius:9px;font-family:'Plus Jakarta Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s;background:transparent;color:var(--muted);}
 .mode-btn.active{background:var(--g800);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);}
 `;
+
+// Un ingrediente. count: cuántas porciones lleva el bowl
+function Opcion({ name, count, agotado, precio, onElegir, onQuitar }) {
+  const quitable = count > 0 && onQuitar && !agotado;
+  return (
+    <div className={`op${count ? " sel" : ""}${quitable ? " quita" : ""}`}>
+      <button type="button" className="op-btn" disabled={agotado} aria-pressed={count > 0} onClick={onElegir}>
+        <span className={`op-check${count > 1 ? " varios" : ""}`}>{count > 1 ? `×${count}` : count ? "✓" : ""}</span>
+        <span className="op-txt">
+          <span className="op-nom">{name}</span>
+          {agotado ? <span className="no-stock-tag">Sin stock</span> : precio && <span className="op-precio">{precio}</span>}
+        </span>
+      </button>
+      {quitable && <button type="button" className="op-x" aria-label={`Quitar ${name}`} onClick={onQuitar}>✕</button>}
+    </div>
+  );
+}
+
+// Una línea de "Tu pedido"
+function Linea({ nombre, detalle, precio, cant, onMas, onMenos }) {
+  return (
+    <div className="pd-line">
+      <div>
+        <div className="pd-n">{nombre}</div>
+        {detalle && <div className="pd-d">{detalle}</div>}
+        <div className="pd-p">{precio}</div>
+      </div>
+      <div className="pd-step">
+        <button type="button" aria-label={`Quitar ${nombre}`} onClick={onMenos}>
+          {cant > 1 ? "−" : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>}
+        </button>
+        <span aria-live="polite">{cant}</span>
+        <button type="button" aria-label={`Agregar ${nombre}`} onClick={onMas}>+</button>
+      </div>
+    </div>
+  );
+}
+
+// ["Cherry","Cherry","Maíz"] -> "Cherry ×2, Maíz"
+const resumir = (lista) => [...new Set(lista)].map((n) => { const c = lista.filter((x) => x === n).length; return c > 1 ? `${n} ×${c}` : n; }).join(", ");
+
+// Pedido sin enviar (al volver del pago o recargar la página)
+const leerPedido = () => {
+  try { const p = JSON.parse(almacenLocal.get("pepas_order")); return { ...p, bowls: Array.isArray(p?.bowls) ? p.bowls : [] }; }
+  catch { return { bowls: [] }; }
+};
 
 export default function Menu() {
   const navigate = useNavigate();
@@ -120,19 +225,28 @@ export default function Menu() {
   const { precios } = d;
   const [tiendaAbierta, setTiendaAbierta] = useState(null);
   const [desactivados, setDesactivados] = useState(new Set());
-  const [bowls, setBowls] = useState([]);
-  const [bid, setBid] = useState(0);
+  const [guardado] = useState(leerPedido);
+  const [bowls, setBowls] = useState(guardado.bowls);
+  const [bid, setBid] = useState(Math.max(0, ...guardado.bowls.map((b) => b.id)));
   const [carb, setCarb] = useState("");
   const [toppings, setToppings] = useState([]);
   const [proteins, setProteins] = useState([]);
   const [bev, setBev] = useState("");
-  const [extraItems, setExtraItems] = useState({});
+  const [extraItems, setExtraItems] = useState(guardado.extraItems ?? {});
   const [openCats, setOpenCats] = useState({});
-  const [frappesAlmond, setFrappesAlmond] = useState({});
+  const [frappesAlmond, setFrappesAlmond] = useState(guardado.frappesAlmond ?? {});
 
   const [lechuga, setLechuga] = useState(true);
   const [vinagreta, setVinagreta] = useState(true);
   const [mode, setMode] = useState("bowl");
+  const [aviso, setAviso] = useState("");
+  const hoja = useRef(null);
+
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(""), 2200);
+    return () => clearTimeout(t);
+  }, [aviso]);
 
   useEffect(() => {
     fetch(`${API_URL}/api/tienda/estado`)
@@ -149,6 +263,10 @@ export default function Menu() {
 
   // Precio visual del bowl en construcción
   const previewPrice = calcBowlPrice(d, toppings, proteins, bev);
+
+  // Fotos de los ingredientes, por nombre
+  const fotos = Object.fromEntries([...d.bowl.base, ...d.bowl.topping, ...d.bowl.proteina].map((i) => [i.name, i.foto]));
+  const conFoto = (name) => ({ name, foto: fotos[name] });
 
   // Totales visuales
   const bowlsTotal = bowls.reduce((s, b) => s + calcBowlPrice(d, b.tops, b.prots, b.bev), 0);
@@ -183,7 +301,7 @@ export default function Menu() {
 
   const removeProtein = (name) => setProteins((prev) => prev.filter((x) => x !== name));
 
-  const incExtra = (name) => setExtraItems((prev) => ({ ...prev, [name]: (prev[name] || 0) + 1 }));
+  const incExtra = (name) => { setExtraItems((prev) => ({ ...prev, [name]: (prev[name] || 0) + 1 })); setAviso(`Agregaste ${name}`); };
   const decExtra = (name) => {
     setExtraItems((prev) => {
       const q = (prev[name] || 0) - 1;
@@ -205,6 +323,7 @@ export default function Menu() {
       ...prev,
       { id: newId, carb, tops: [...toppings], prots: [...proteins], bev: bev || null, lechuga, vinagreta },
     ]);
+    setAviso("Agregaste tu bowl");
     setCarb("");
     setToppings([]);
     setProteins([]);
@@ -213,15 +332,61 @@ export default function Menu() {
 
   const removeBowl = (id) => setBowls((prev) => prev.filter((b) => b.id !== id));
 
-  const n = bowls.length;
+  const repetirBowl = (b) => { setBid(bid + 1); setBowls((prev) => [...prev, { ...b, id: bid + 1 }]); };
 
-  const hasExtras = Object.values(extraItems).some((q) => q > 0);
+  const n = bowls.length;
+  // Bowls iguales = una sola línea con cantidad
+  const grupos = Object.values(bowls.reduce((m, b) => { const k = JSON.stringify({ ...b, id: 0 }); (m[k] ||= []).push(b); return m; }, {}));
+  const enCurso = carb || toppings.length > 0 || proteins.length > 0;
+  // Solo lo que sigue en el menú: un producto borrado no se vería aquí y trabaría el pago
+  const pedidos = Object.fromEntries(d.extras.filter(({ name }) => extraItems[name] > 0).map(({ name }) => [name, extraItems[name]]));
+  const cuenta = n + Object.values(pedidos).reduce((s, q) => s + q, 0);
+  const orden = JSON.stringify({ bowls, extraItems: pedidos, frappesAlmond });
+
+  useEffect(() => {
+    if (!datos) return;
+    if (cuenta) almacenLocal.set("pepas_order", orden);
+    else almacenLocal.remove("pepas_order");
+  }, [datos, cuenta, orden]);
 
   const irAPago = () => {
-    if (!n && !hasExtras) { alert("Agrega al menos un bowl o un producto adicional."); return; }
-    try { almacenLocal.set("pepas_order", JSON.stringify({ bowls, extraItems, frappesAlmond })); } catch (_) {}
+    if (!cuenta) { alert("Agrega al menos un bowl o un producto adicional."); return; }
+    almacenLocal.set("pepas_order", orden);
     navigate("/pago");
   };
+
+  const cerrarHoja = () => hoja.current?.close();
+
+  // Se usa dos veces: tarjeta en PC y hoja en celular
+  const pedido = (enHoja) => (
+    <div className="pd">
+      <h3>Tu pedido{enHoja && <button type="button" className="pd-x" aria-label="Cerrar" onClick={cerrarHoja}>✕</button>}</h3>
+      <div className="pd-lines">
+        {!cuenta && <p className="pd-vacio">Aún no has agregado nada.<br />Arma tu bowl y toca «Agregar bowl».</p>}
+        {grupos.map((g) => {
+          const b = g[0];
+          return (
+            <Linea key={b.id} nombre={`Bowl de ${resumir(b.prots)}`} precio={fmt(calcBowlPrice(d, b.tops, b.prots, b.bev) * g.length)} cant={g.length}
+              detalle={[b.carb, resumir(b.tops), b.bev, !b.lechuga && "sin lechuga", !b.vinagreta && "sin vinagreta"].filter(Boolean).join(" · ")} onMas={() => repetirBowl(b)} onMenos={() => removeBowl(g.at(-1).id)} />
+          );
+        })}
+        {d.extras.filter(({ name }) => extraItems[name] > 0).map(({ name, price }) => {
+          const almendras = d.frappes.has(name) && frappesAlmond[name];
+          return (
+            <Linea key={name} nombre={name} detalle={almendras ? "Con leche de almendras" : ""} cant={extraItems[name]}
+              precio={fmt((price + (almendras ? precios.lecheAlmendras : 0)) * extraItems[name])} onMas={() => incExtra(name)} onMenos={() => decExtra(name)} />
+          );
+        })}
+      </div>
+      <div className="pd-tot">
+        <div className="pd-row"><span>Productos</span><span>{fmt(bowlsTotal + extrasTotal)}</span></div>
+        <div className="pd-row"><span>Domicilio (centro)</span><span>{fmt(precios.domicilio)}</span></div>
+        <div className="pd-row big"><span>Total estimado</span><span>{cuenta ? fmt(grand) : "—"}</span></div>
+        <button type="button" className="pd-go" disabled={!cuenta} onClick={irAPago}>Continuar al pago</button>
+        {enHoja && <button type="button" className="pd-mas" onClick={cerrarHoja}>Agregar más productos</button>}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -262,6 +427,30 @@ export default function Menu() {
 
       {tiendaAbierta === true && datos && (
       <div className="layout">
+        <div className="armar">
+        <aside className={`tb${mode === "bowl" ? "" : " sin-bowl"}`} aria-label="Tu bowl y tu pedido">
+          {mode === "bowl" && (
+          <div className="tb-bowl">
+            <BowlVista carb={carb ? conFoto(carb) : null} toppings={toppings.map(conFoto)} proteinas={proteins.map(conFoto)} lechuga={lechuga} bebida={bev} />
+            <div className="tb-info">
+              <div className="tb-cab">
+                <div className="tb-tit">Tu bowl</div>
+                <div className="tb-mini">{[carb, resumir(toppings), resumir(proteins), bev].filter(Boolean).join(", ") || "Elige tus ingredientes"}</div>
+                <div className="tb-precio">{fmt(previewPrice)}</div>
+              </div>
+              <ul className="tb-lista">
+                {[["Carbohidrato", carb], ["Toppings", resumir(toppings)], ["Proteína", resumir(proteins)]].map(([k, v]) => (
+                  <li key={k} className={v ? "" : "falta"}><span>{k}</span><b>{v || "Por elegir"}</b></li>
+                ))}
+                <li><span>Bebida</span><b>{bev || "Sin bebida"}</b></li>
+              </ul>
+              <button type="button" className="add-btn tb-add" onClick={addBowl}><span className="plus-ic">+</span> Agregar bowl</button>
+            </div>
+          </div>
+          )}
+          <div className="pd-aside">{pedido(false)}</div>
+        </aside>
+
         {/* ── Left panel ── */}
         <div className="left-panel">
 
@@ -291,17 +480,10 @@ export default function Menu() {
                 <div className="sec-hint">Elige una opción</div>
               </div>
             </div>
-            <div className="pill-grid">
-              {d.bases.map((c) => {
-                const dis = desactivados.has(c);
-                return (
-                  <label key={c} className={`pill${carb === c ? " sel" : ""}${dis ? " disabled" : ""}`} onClick={() => !dis && setCarb(c)}>
-                    <span className="pk">{carb === c ? "✓" : ""}</span>
-                    <span>{c}</span>
-                    {dis && <span className="no-stock-tag">Sin stock</span>}
-                  </label>
-                );
-              })}
+            <div className="op-grid">
+              {d.bases.map((c) => (
+                <Opcion key={c} name={c} count={carb === c ? 1 : 0} agotado={desactivados.has(c)} onElegir={() => setCarb(c)} />
+              ))}
             </div>
           </div>}
 
@@ -318,28 +500,10 @@ export default function Menu() {
                 <div className="sec-hint">{precios.toppingsGratis} incluidos · extras {fmt(precios.toppingExtra)} · toca 2 o 3 veces para doble o triple</div>
               </div>
             </div>
-            <div className="pill-grid">
-              {d.toppings.map((t) => {
-                const count = toppings.filter((x) => x === t).length;
-                const sel = count > 0;
-                const dis = desactivados.has(t);
-                return (
-                  <label
-                    key={t}
-                    className={`pill${sel ? " sel" : ""}${dis ? " disabled" : ""}`}
-                    onClick={() => !dis && toggleTopping(t)}
-                  >
-                    <span className="pk">{count >= 2 ? count : (sel ? "✓" : "")}</span>
-                    <span>{t}</span>
-                    {count === 2 && <span style={{ fontSize: ".6rem", fontWeight: 700, background: "var(--gold)", color: "var(--g900)", borderRadius: "999px", padding: ".1rem .4rem", marginLeft: ".2rem" }}>×2</span>}
-                    {count === 3 && <span style={{ fontSize: ".6rem", fontWeight: 700, background: "#f97316", color: "#fff", borderRadius: "999px", padding: ".1rem .4rem", marginLeft: ".2rem" }}>×3</span>}
-                    {dis && <span className="no-stock-tag">Sin stock</span>}
-                    {sel && !dis && (
-                      <span className="pill-remove" onClick={(e) => { e.stopPropagation(); removeTopping(t); }} title="Quitar">✕</span>
-                    )}
-                  </label>
-                );
-              })}
+            <div className="op-grid">
+              {d.toppings.map((t) => (
+                <Opcion key={t} name={t} count={toppings.filter((x) => x === t).length} agotado={desactivados.has(t)} onElegir={() => toggleTopping(t)} onQuitar={() => removeTopping(t)} />
+              ))}
             </div>
           </div>}
 
@@ -351,22 +515,10 @@ export default function Menu() {
                 <div className="sec-hint">Una o más · toca 2 o 3 veces para doble o triple porción</div>
               </div>
             </div>
-            <div className="pgrid">
+            <div className="op-grid">
               {d.proteinas.map(({ name, price }) => {
                 const count = proteins.filter((x) => x === name).length;
-                const sel = count > 0;
-                const dis = desactivados.has(name);
-                return (
-                  <div key={name} className={`pc${sel ? " sel" : ""}${dis ? " disabled" : ""}`} onClick={() => !dis && toggleProtein(name)}>
-                    {sel && !dis && (
-                      <button className="pc-remove" onClick={(e) => { e.stopPropagation(); removeProtein(name); }} title="Quitar">✕</button>
-                    )}
-                    <span className="pn">{name}{count === 2 ? " ×2" : count === 3 ? " ×3" : ""}</span>
-                    {dis
-                      ? <span className="no-stock-tag" style={{ marginTop: ".2rem", alignSelf: "flex-start" }}>Sin stock</span>
-                      : <span className="pp">{fmt(price * (count || 1))}</span>}
-                  </div>
-                );
+                return <Opcion key={name} name={name} count={count} agotado={desactivados.has(name)} precio={fmt(price * (count || 1))} onElegir={() => toggleProtein(name)} onQuitar={() => removeProtein(name)} />;
               })}
             </div>
           </div>}
@@ -379,17 +531,10 @@ export default function Menu() {
                 <div className="sec-hint">Opcional · +{fmt(precios.vaso)} por vaso</div>
               </div>
             </div>
-            <div className="pill-grid">
-              {[...d.bebidas, ""].map((b, i) => {
-                const dis = b !== "" && desactivados.has(b);
-                return (
-                  <label key={i} className={`pill${bev === b ? " sel" : ""}${dis ? " disabled" : ""}`} onClick={() => !dis && setBev(b)}>
-                    <span className="pk">{bev === b ? "✓" : ""}</span>
-                    <span>{b || "Sin bebida"}</span>
-                    {dis && <span className="no-stock-tag">Sin stock</span>}
-                  </label>
-                );
-              })}
+            <div className="op-grid">
+              {[...d.bebidas, ""].map((b) => (
+                <Opcion key={b} name={b || "Sin bebida"} count={bev === b ? 1 : 0} agotado={b !== "" && desactivados.has(b)} onElegir={() => setBev(b)} />
+              ))}
             </div>
           </div>}
 
@@ -462,97 +607,28 @@ export default function Menu() {
             })}
           </div>
 
-          {mode === "bowl" && (
-          <div className="add-wrap">
-            <button className="add-btn" onClick={addBowl}>
-              <span className="plus-ic">+</span> Agregar bowl
-              {proteins.length > 0 && <span style={{ marginLeft: ".5rem", fontSize: ".82rem", opacity: .85 }}>· {fmt(previewPrice)}</span>}
-            </button>
-          </div>
-          )}
         </div>
 
-        {/* ── Right panel ── */}
-        <div className="rp">
-          <div className="rt">
-            <div>
-              <h3>Tu pedido</h3>
-              <div className="sub">
-                {n > 0 && <>{n} bowl{n !== 1 ? "s" : ""}{hasExtras ? " + adicionales" : ""}</>}
-                {n === 0 && hasExtras && <>Solo productos adicionales</>}
-                {n === 0 && !hasExtras && <>Aún vacío</>}
-              </div>
-            </div>
-            <span style={{ color: "var(--muted)", cursor: "pointer", fontSize: "1.1rem" }}>···</span>
-          </div>
+        </div>
 
-          <div className="olist">
-            {!n && !hasExtras ? (
-              <p style={{ color: "var(--muted)", fontSize: ".82rem", textAlign: "center", padding: "2rem 0" }}>
-                Agrega un bowl o un producto adicional 🥗
-              </p>
-            ) : n > 0 ? (
-              <>
-                {bowls.map((b, i) => (
-                  <div key={b.id} className="bc">
-                    <span className="bn">Bowl {i + 1}</span>
-                    <button className="bclose" onClick={() => removeBowl(b.id)}>✕</button>
-                    <div className="bcarb">{b.carb}</div>
-                    <div className="btags">
-                      {(() => { const m = {}; b.tops.forEach(t => m[t] = (m[t]||0)+1); return Object.entries(m).map(([t,c]) => <span key={t} className="bt">{t}{c>1?" ×2":""}</span>); })()}
-                      {(() => { const m = {}; b.prots.forEach(p => m[p] = (m[p]||0)+1); return Object.entries(m).map(([p,c]) => <span key={p} className="bt p">{p}{c>1?" ×2":""}</span>); })()}
-                      {b.bev && <span className="bt b">{b.bev}</span>}
-                    </div>
-                    <div style={{ fontSize: ".7rem", color: "var(--muted)", marginBottom: ".3rem" }}>Caja +{fmt(precios.caja)}{b.bev ? ` · Vaso +${fmt(precios.vaso)}` : ""}</div>
-                    <div className="bprice">{fmt(calcBowlPrice(d, b.tops, b.prots, b.bev))}</div>
-                  </div>
-                ))}
-                <button className="cbtn" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
-                  + Crear otro bowl
-                </button>
-              </>
-            ) : null}
-            {Object.keys(extraItems).some((k) => extraItems[k] > 0) && (
-              <div className="bc">
-                <span className="bn" style={{ background: "#6b21a8" }}>Adicionales</span>
-                <div className="bcarb" style={{ marginTop: ".3rem" }}>Productos adicionales</div>
-                <div className="btags">
-                  {d.extras.filter(({ name }) => (extraItems[name] || 0) > 0).map(({ name }) => (
-                    <span key={name} className="bt caf">{name} ×{extraItems[name]}{d.frappes.has(name) && frappesAlmond[name] ? " · almendras" : ""}</span>
-                  ))}
-                </div>
-                <div className="bprice">{fmt(extrasTotal)}</div>
-              </div>
+        <div className="pd-bar">
+          <div role="status">{aviso && <div className="pd-aviso">{aviso}</div>}</div>
+          <div className={`pd-btns${cuenta > 0 && mode === "bowl" && enCurso ? " dos" : ""}`}>
+            {cuenta > 0 && (
+              <button type="button" className="pd-ver" aria-label={`Ver mi pedido: ${cuenta} productos, ${fmt(bowlsTotal + extrasTotal)}`} onClick={() => hoja.current.showModal()}>
+                <span><span className="pd-cuenta">{cuenta}</span>Ver <span className="pd-largo">mi </span>pedido</span>
+                <span className="pd-largo">{fmt(bowlsTotal + extrasTotal)} ›</span>
+              </button>
             )}
-          </div>
-
-          <div className="rf">
-            {n > 0 && (
-              <div className="pr">
-                <span>{n} bowl{n !== 1 ? "s" : ""}</span>
-                <span>{fmt(bowlsTotal)}</span>
-              </div>
+            {mode === "bowl" && (enCurso || !cuenta) && (
+              <button type="button" className="add-btn" onClick={addBowl}>
+                <span className="plus-ic">+</span> <span>Agregar<span className="pd-largo"> bowl</span>{proteins.length > 0 && ` · ${fmt(previewPrice)}`}</span>
+              </button>
             )}
-            {extrasTotal > 0 && (
-              <div className="pr">
-                <span>Productos</span>
-                <span>{fmt(extrasTotal)}</span>
-              </div>
-            )}
-            <div className="pr">
-              <span>Domicilio (centro)</span>
-              <span>{fmt(precios.domicilio)}</span>
-            </div>
-            <div className="pr tot">
-              <span>Total estimado</span>
-              <span>{(n || hasExtras) ? fmt(grand) : "—"}</span>
-            </div>
-            <button className="abowl-btn" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
-              + Agregar bowl
-            </button>
-            <button className="cfbtn" onClick={irAPago}>Confirmar pedido</button>
           </div>
         </div>
+
+        <dialog ref={hoja} className="pd-hoja" aria-label="Tu pedido" onClick={(e) => e.target === e.currentTarget && cerrarHoja()}>{pedido(true)}</dialog>
       </div>
       )}
     </>

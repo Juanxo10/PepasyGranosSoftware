@@ -44,21 +44,24 @@ const CON_PRECIO = ["extra", "proteina"]; // base, toppings y bebida se cobran c
 const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const VACIO = { tipo: "extra", nombre: "", categoria: "", precio: "", descripcion: "", foto: "" };
 
-// Reduce la imagen a 800px máx. y la devuelve como data URL JPEG (cabe en el límite de 1 MB del backend)
-const imagenADataUrl = (file) => new Promise((ok, fail) => {
+// Reduce la imagen y la devuelve como data URL (el backend corta a 400.000 caracteres).
+// Adicionales: JPEG de 800px. Ingredientes: 240px con transparencia (WebP; Safari la entrega en PNG)
+const imagenADataUrl = (file, ingrediente) => new Promise((ok, fail) => {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
-    const k = Math.min(1, 800 / Math.max(img.width, img.height));
+    const k = Math.min(1, (ingrediente ? 240 : 800) / Math.max(img.width, img.height));
     const c = document.createElement("canvas");
     c.width = Math.round(img.width * k);
     c.height = Math.round(img.height * k);
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#fff";
-    ctx.fillRect(0, 0, c.width, c.height);
+    if (!ingrediente) {
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, c.width, c.height);
+    }
     ctx.drawImage(img, 0, 0, c.width, c.height);
     URL.revokeObjectURL(url);
-    ok(c.toDataURL("image/jpeg", 0.8));
+    ok(c.toDataURL(ingrediente ? "image/webp" : "image/jpeg", 0.8));
   };
   img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("No se pudo leer la imagen")); };
   img.src = url;
@@ -116,7 +119,7 @@ export default function Productos({ token, datos }) {
     const f = (e.dataTransfer?.files || e.target.files)?.[0];
     if (!f) return;
     if (!f.type.startsWith("image/")) return setError("El archivo debe ser una imagen (JPG, PNG o WebP).");
-    try { const foto = await imagenADataUrl(f); setProd((p) => ({ ...p, foto })); setError(""); }
+    try { const foto = await imagenADataUrl(f, prod.tipo !== "extra"); setProd((p) => ({ ...p, foto })); setError(""); }
     catch (err) { setError(err.message); }
   };
 
@@ -206,8 +209,8 @@ export default function Productos({ token, datos }) {
             {CON_PRECIO.includes(prod.tipo) && (
               <label>Precio (COP)<input className="ins-in full" type="number" min="1" step="100" value={prod.precio} onChange={(e) => setProd({ ...prod, precio: e.target.value })} /></label>
             )}
-            {prod.tipo === "extra" && (<>
-              <div className="span" style={{ display: "flex", flexDirection: "column", gap: ".2rem", fontSize: ".7rem", fontWeight: 700, color: "var(--muted)" }}>Foto (opcional)
+            {prod.tipo !== "bebida" && (
+              <div className="span" style={{ display: "flex", flexDirection: "column", gap: ".2rem", fontSize: ".7rem", fontWeight: 700, color: "var(--muted)" }}>Foto (opcional){prod.tipo !== "extra" && " · mejor PNG sin fondo y cuadrada"}
                 <label className={`ins-drop${arrastrando ? " over" : ""}`}
                   onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }} onDragLeave={() => setArrastrando(false)} onDrop={soltarFoto}>
                   {prod.foto && <img src={prod.foto} alt="Vista previa" />}
@@ -216,10 +219,12 @@ export default function Productos({ token, datos }) {
                 </label>
                 {prod.foto && <button type="button" className="ins-btn del" style={{ alignSelf: "flex-start" }} onClick={() => setProd({ ...prod, foto: "" })}>Quitar foto</button>}
               </div>
+            )}
+            {prod.tipo === "extra" && (
               <label className="span">Descripción
                 <textarea className="ins-in full" rows={3} maxLength={1000} value={prod.descripcion} onChange={(e) => setProd({ ...prod, descripcion: e.target.value })} />
               </label>
-            </>)}
+            )}
           </div>
           {error && <div className="ins-err" role="alert">{error}</div>}
           <div className="ins-row">
