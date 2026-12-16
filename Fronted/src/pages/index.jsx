@@ -60,7 +60,7 @@ export default function Index() {
           <img
             alt="Pepas Coffee"
             src={medio("logo")}
-            className="h-20 sm:h-28 md:h-36 w-auto object-contain mb-6 md:mb-8 drop-shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
+            className="h-24 sm:h-32 md:h-44 w-auto scale-x-[1.45] scale-y-[1.35] object-contain mb-4 md:mb-5 drop-shadow-[0_4px_12px_rgba(0,0,0,0.25)]"
           />
           <p className="font-label-md text-xs sm:text-base md:text-lg font-bold text-white uppercase tracking-[0.2em] md:tracking-[0.3em] mb-4 md:mb-6 hero-text-shadow">
             <T k="hero-etiqueta" />

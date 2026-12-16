@@ -2,7 +2,7 @@ import { useContext, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import T from "./Texto";
 import { Edicion } from "../data/edicion";
-import { useMedios } from "../data/medios";
+import logoNavbar from "../assets/logo navbar.png";
 
 const LINKS = [
   { id: "inicio", label: "Inicio", to: "/" },
@@ -20,7 +20,6 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const medio = useMedios();
   const editando = Boolean(useContext(Edicion));
 
   const goTo = (to) => {
@@ -39,7 +38,7 @@ export default function Navbar({ active, position = "static", rightSlot, showLin
           onClick={() => goTo("/")}
           aria-label="Ir al inicio"
         >
-          <img alt="Pepas Coffee" className="h-12 md:h-16 w-auto object-contain" src={medio("logo")} />
+          <img alt="Pepas Coffee" className="h-12 md:h-16 w-auto object-contain" src={logoNavbar} />
         </button>
 
         {showLinks && (

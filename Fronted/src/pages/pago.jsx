@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import logo from "../assets/image.png";
+import logo from "../assets/logo sin fondo.png";
 import { API_URL } from "../config";
 import { useMenu } from "../data/menuData";
 import { MENU_VACIO, calcBowlPrice } from "../data/precios";

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "../config";
 import { almacenLocal } from "./almacen";
-import logo from "../assets/image.png";
+import logo from "../assets/logo sin fondo.png";
 import portada from "../assets/imageninicio.jpg";
 import esencia from "../assets/5.jpeg";
 import card1 from "../assets/4.jpeg";

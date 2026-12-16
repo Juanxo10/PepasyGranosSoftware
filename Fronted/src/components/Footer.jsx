@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import logoDark from "../assets/log.png";
+import logoDark from "../assets/logo sin fondo.png";
 import { NEGOCIO } from "../data/legalData";
 import { abrirPreferencias } from "../data/preferencias";
 
