@@ -4,7 +4,7 @@ import BowlVista from "../components/BowlVista";
 import Navbar from "../components/Navbar";
 import { API_URL } from "../config";
 import { useMenu } from "../data/menuData";
-import { MENU_VACIO, calcBowlPrice } from "../data/precios";
+import { MENU_VACIO, calcBowlPrice, calcBowlPriceBreakdown } from "../data/precios";
 import { almacenSesion } from "../data/almacen";
 
 const fmt = (n) => "$" + n.toLocaleString("es-CO");
@@ -136,6 +136,7 @@ html:has(.pd-hoja[open]){overflow:hidden;}
 .tb-tit{font-size:1rem;font-weight:800;}
 .tb-mini{font-size:.76rem;line-height:1.35;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:.1rem 0 .25rem;}
 .tb-precio{font-size:1.05rem;font-weight:800;color:var(--g600);}
+.tb-desglose{font-size:.68rem;line-height:1.4;color:var(--muted);overflow-wrap:anywhere;}
 .tb-lista,.tb-add{display:none;}
 @media(min-width:768px){.tb{top:96px;}.tb .bv{width:140px;}}
 /* PC: tres columnas, con el bowl siempre a la vista */
@@ -262,7 +263,16 @@ export default function Menu() {
   const toggleCat = (cat) => setOpenCats(prev => ({ ...prev, [cat]: !prev[cat] }));
 
   // Precio visual del bowl en construcción
-  const previewPrice = calcBowlPrice(d, toppings, proteins, bev);
+  const previewBreakdown = calcBowlPriceBreakdown(d, toppings, proteins, bev);
+  const previewPrice = previewBreakdown.total;
+  const previewParts = [
+    `${fmt(previewBreakdown.base)} base`,
+    previewBreakdown.toppings + previewBreakdown.proteinas > 0
+      ? `+ ${fmt(previewBreakdown.toppings + previewBreakdown.proteinas)} adicionales`
+      : null,
+    previewBreakdown.caja > 0 ? `+ ${fmt(previewBreakdown.caja)} caja` : null,
+    previewBreakdown.vaso > 0 ? `+ ${fmt(previewBreakdown.vaso)} vaso` : null,
+  ].filter(Boolean).join(" ");
 
   // Fotos de los ingredientes, por nombre
   const fotos = Object.fromEntries([...d.bowl.base, ...d.bowl.topping, ...d.bowl.proteina].map((i) => [i.name, i.foto]));
@@ -438,6 +448,7 @@ export default function Menu() {
                 <div className="tb-mini">{[carb, resumir(toppings), resumir(proteins), bev].filter(Boolean).join(", ") || "Elige tus ingredientes"}</div>
                 <div className="tb-precio">{fmt(previewPrice)}</div>
               </div>
+              <div className="tb-desglose">{previewParts} = {fmt(previewPrice)}</div>
               <ul className="tb-lista">
                 {[["Carbohidrato", carb], ["Toppings", resumir(toppings)], ["Proteína", resumir(proteins)]].map(([k, v]) => (
                   <li key={k} className={v ? "" : "falta"}><span>{k}</span><b>{v || "Por elegir"}</b></li>

@@ -17,8 +17,19 @@ export const armarMenu = ({ menu, bowl, precios, catFrappes }) => ({
   frappes: new Set(menu.filter((c) => c.cat === catFrappes).flatMap((c) => c.items.map((i) => i.name))),
 });
 
-export const calcBowlPrice = ({ precios, proteinas }, tops = [], prots = [], bev = null, sinEmpaque = false) => {
+export const calcBowlPriceBreakdown = ({ precios, proteinas }, tops = [], prots = [], bev = null, sinEmpaque = false) => {
   const toppings = Math.max(0, tops.length - precios.toppingsGratis) * precios.toppingExtra;
-  const protes = prots.reduce((s, p) => s + (proteinas.find((x) => x.name === p)?.price ?? 0), 0);
-  return precios.bowlBase + toppings + protes + (sinEmpaque ? 0 : precios.caja + (bev ? precios.vaso : 0));
+  const proteinasExtra = prots.reduce((s, p) => s + (proteinas.find((x) => x.name === p)?.price ?? 0), 0);
+  const caja = sinEmpaque ? 0 : precios.caja;
+  const vaso = sinEmpaque || !bev ? 0 : precios.vaso;
+  return {
+    base: precios.bowlBase,
+    toppings,
+    proteinas: proteinasExtra,
+    caja,
+    vaso,
+    total: precios.bowlBase + toppings + proteinasExtra + caja + vaso,
+  };
 };
+
+export const calcBowlPrice = (...args) => calcBowlPriceBreakdown(...args).total;
