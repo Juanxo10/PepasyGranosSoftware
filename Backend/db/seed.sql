@@ -3,12 +3,14 @@
 -- =====================================
 INSERT INTO configuracion (clave, valor) VALUES ('domicilio', 6000)
 ON CONFLICT (clave) DO NOTHING;
+INSERT INTO configuracion (clave, valor) VALUES ('bowl_base', 13500)
+ON CONFLICT (clave) DO NOTHING;
 
 -- =====================================
 -- SEED: Productos
 -- =====================================
 
--- Bases (precio incluido en BOWL_BASE, se pone 12000)
+-- El precio de las bases está incluido en configuracion.bowl_base
 INSERT INTO productos (nombre, tipo, precio) VALUES
   ('Arroz integral', 'base', 12000),
   ('Papa criolla',   'base', 12000),

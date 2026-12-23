@@ -33,7 +33,7 @@ export const TEXTOS = {
   "card2-etiqueta": ["Favorito de la Casa", 24],
   "card2-titulo": ["Bowl Pepas Clásico", 40],
   "card2-texto": ["Arroz integral, aguacate, tomate cherry, repollo morado, mango y pollo a la plancha. Arma el tuyo eligiendo base, toppings y proteína.", 180],
-  "card2-precio": ["Desde $12.000", 20],
+  "card2-precio": ["Desde $13.500", 20],
   "card3-etiqueta": ["Café", 24],
   "card3-titulo": ["Latte", 40],
   "card3-texto": ["Espresso y leche vaporizada, suave y equilibrado. El acompañante perfecto para tu bowl.", 160],

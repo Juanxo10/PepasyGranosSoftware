@@ -6,14 +6,19 @@ import { armarMenu, calcBowlPrice } from "./precios.js";
 const datos = armarMenu({
   menu: [{ cat: "Frappes", items: [{ name: "Frappe mocca", price: 18000 }] }],
   bowl: { base: [], topping: [], proteina: [{ name: "Pollo", price: 8500 }], bebida: [] },
-  precios: { bowlBase: 12000, toppingsGratis: 4, toppingExtra: 3000, caja: 1000, vaso: 1000 },
+  precios: { bowlBase: 13500, toppingsGratis: 4, toppingExtra: 3000, caja: 1000, vaso: 1000 },
   catFrappes: "Frappes",
 });
 
 test("precio de un bowl", () => {
   const tops = ["a", "b", "c", "d", "e"];
-  assert.equal(calcBowlPrice(datos, tops, ["Pollo"], "Limonada"), 25500);
-  assert.equal(calcBowlPrice(datos, tops, ["Pollo"], "Limonada", true), 23500);
-  assert.equal(calcBowlPrice(datos, [], [], null), 13000);
+  assert.equal(calcBowlPrice(datos, tops, ["Pollo"], "Limonada"), 27000);
+  assert.equal(calcBowlPrice(datos, tops, ["Pollo"], "Limonada", true), 25000);
+  assert.equal(calcBowlPrice(datos, [], [], null), 14500);
   assert.ok(datos.frappes.has("Frappe mocca"));
+});
+
+test("precio base exacto del bowl", () => {
+  const sinEmpaque = { ...datos, precios: { ...datos.precios, caja: 0 } };
+  assert.equal(calcBowlPrice(sinEmpaque), 13500);
 });

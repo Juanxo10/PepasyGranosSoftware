@@ -11,7 +11,7 @@ async function leerPrecios(db = pool) {
   const c = Object.fromEntries(rows.map((r) => [r.clave, Number(r.valor)]));
   return {
     domicilio:      c.domicilio       ?? c.precio_domicilio     ?? 6000,
-    bowlBase:       c.bowl_base       ?? c.precio_base_bowl     ?? 12000,
+    bowlBase:       c.bowl_base       ?? c.precio_base_bowl     ?? 13500,
     toppingsGratis: c.toppings_gratis ?? c.toppings_incluidos   ?? 4,
     toppingExtra:   c.topping_extra   ?? c.precio_topping_extra ?? 3000,
     lecheAlmendras: c.leche_almendras ?? 2500,
