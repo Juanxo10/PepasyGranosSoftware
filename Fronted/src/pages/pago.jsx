@@ -111,7 +111,7 @@ export default function Pago() {
   const [tipoEntrega, setTipoEntrega] = useState("domicilio"); // "domicilio" | "recogida" | "comer_aqui"
 
   const fnameRef = useRef(null);
-  const datos = useMenu();
+  const datos = useMenu({ revalidar: true });
   const d = datos || MENU_VACIO;
   const { precios } = d;
   const preciosExtras = Object.fromEntries(d.extras.map((it) => [it.name, it.price]));

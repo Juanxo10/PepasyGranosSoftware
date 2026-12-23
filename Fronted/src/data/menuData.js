@@ -6,25 +6,40 @@ import { armarMenu } from "./precios";
 
 let actual = null;
 let promesa = null;
+let actualizadoEn = 0;
+const CACHE_TTL = 30_000;
 const oyentes = new Set(); // setState de cada useMenu montado: cargarMenu(true) los refresca a todos
 
 export const cargarMenu = (forzar = false) => {
-  if (forzar) promesa = null;
-  promesa ||= fetch(`${API_URL}/api/productos/menu`, forzar ? { cache: "no-store" } : undefined)
+  if (!forzar && actual && Date.now() - actualizadoEn < CACHE_TTL) return Promise.resolve(actual);
+  if (promesa) return promesa;
+  promesa = fetch(`${API_URL}/api/productos/menu`, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error("menu"))))
-    .then((m) => { actual = armarMenu(m); oyentes.forEach((f) => f(actual)); })
-    .catch(() => { promesa = null; });
+    .then((m) => {
+      actual = armarMenu(m);
+      actualizadoEn = Date.now();
+      oyentes.forEach((f) => f(actual));
+      return actual;
+    })
+    .catch(() => null)
+    .finally(() => { promesa = null; });
   return promesa;
 };
 
-// null mientras carga; si falla se reintenta cada 5 s
-export function useMenu() {
-  const [datos, setDatos] = useState(actual);
+export function useMenu({ revalidar = false } = {}) {
+  const [datos, setDatos] = useState(revalidar ? null : actual);
   useEffect(() => {
     oyentes.add(setDatos);
-    cargarMenu().then(() => setDatos(actual));
-    const t = setInterval(() => { if (!actual) cargarMenu(); }, 5000);
-    return () => { oyentes.delete(setDatos); clearInterval(t); };
-  }, []);
+    if (revalidar) setDatos(null);
+    cargarMenu(revalidar).then((menu) => { if (menu) setDatos(menu); });
+    const refrescar = () => cargarMenu();
+    const t = setInterval(refrescar, CACHE_TTL);
+    window.addEventListener("focus", refrescar);
+    return () => {
+      oyentes.delete(setDatos);
+      clearInterval(t);
+      window.removeEventListener("focus", refrescar);
+    };
+  }, [revalidar]);
   return datos;
 }
