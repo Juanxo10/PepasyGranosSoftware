@@ -4,7 +4,7 @@ import BowlVista from "../components/BowlVista";
 import Navbar from "../components/Navbar";
 import { API_URL } from "../config";
 import { useMenu } from "../data/menuData";
-import { MENU_VACIO, calcBowlPrice, calcBowlPriceBreakdown } from "../data/precios";
+import { MENU_VACIO, calcBowlPrice, calcBowlPriceBreakdown, calcEmpaqueBowls } from "../data/precios";
 import { almacenSesion } from "../data/almacen";
 
 const fmt = (n) => "$" + n.toLocaleString("es-CO");
@@ -262,30 +262,27 @@ export default function Menu() {
 
   const toggleCat = (cat) => setOpenCats(prev => ({ ...prev, [cat]: !prev[cat] }));
 
-  // Precio visual del bowl en construcción
-  const previewBreakdown = calcBowlPriceBreakdown(d, toppings, proteins, bev);
+  // Precio visual del bowl en construcción (sin empaque: caja y vaso se muestran aparte en el pedido)
+  const previewBreakdown = calcBowlPriceBreakdown(d, toppings, proteins, bev, true);
   const previewPrice = previewBreakdown.total;
-  const previewParts = [
-    `${fmt(previewBreakdown.base)} base`,
-    previewBreakdown.toppings + previewBreakdown.proteinas > 0
-      ? `+ ${fmt(previewBreakdown.toppings + previewBreakdown.proteinas)} adicionales`
-      : null,
-    previewBreakdown.caja > 0 ? `+ ${fmt(previewBreakdown.caja)} caja` : null,
-    previewBreakdown.vaso > 0 ? `+ ${fmt(previewBreakdown.vaso)} vaso` : null,
-  ].filter(Boolean).join(" ");
+  const previewAdicionales = previewBreakdown.toppings + previewBreakdown.proteinas;
+  const previewDesglose = previewAdicionales > 0
+    ? `${fmt(previewBreakdown.base)} base + ${fmt(previewAdicionales)} adicionales = ${fmt(previewPrice)}`
+    : `${fmt(previewBreakdown.base)} base · caja y vaso aparte según entrega`;
 
   // Fotos de los ingredientes, por nombre
   const fotos = Object.fromEntries([...d.bowl.base, ...d.bowl.topping, ...d.bowl.proteina].map((i) => [i.name, i.foto]));
   const conFoto = (name) => ({ name, foto: fotos[name] });
 
   // Totales visuales
-  const bowlsTotal = bowls.reduce((s, b) => s + calcBowlPrice(d, b.tops, b.prots, b.bev), 0);
+  const bowlsTotal = bowls.reduce((s, b) => s + calcBowlPrice(d, b.tops, b.prots, b.bev, true), 0);
+  const empaque = calcEmpaqueBowls(d, bowls);
   const extrasTotal = d.extras.reduce((s, { name, price }) => {
     const qty = extraItems[name] || 0;
     const almondCost = (d.frappes.has(name) && frappesAlmond[name]) ? precios.lecheAlmendras * qty : 0;
     return s + qty * price + almondCost;
   }, 0);
-  const grand = bowlsTotal + extrasTotal + precios.domicilio;
+  const grand = bowlsTotal + extrasTotal + empaque.total + precios.domicilio;
 
   const toggleTopping = (val) => {
     setToppings((prev) => {
@@ -376,7 +373,7 @@ export default function Menu() {
         {grupos.map((g) => {
           const b = g[0];
           return (
-            <Linea key={b.id} nombre={`Bowl de ${resumir(b.prots)}`} precio={fmt(calcBowlPrice(d, b.tops, b.prots, b.bev) * g.length)} cant={g.length}
+            <Linea key={b.id} nombre={`Bowl de ${resumir(b.prots)}`} precio={fmt(calcBowlPrice(d, b.tops, b.prots, b.bev, true) * g.length)} cant={g.length}
               detalle={[b.carb, resumir(b.tops), b.bev, !b.lechuga && "sin lechuga", !b.vinagreta && "sin vinagreta"].filter(Boolean).join(" · ")} onMas={() => repetirBowl(b)} onMenos={() => removeBowl(g.at(-1).id)} />
           );
         })}
@@ -390,6 +387,8 @@ export default function Menu() {
       </div>
       <div className="pd-tot">
         <div className="pd-row"><span>Productos</span><span>{fmt(bowlsTotal + extrasTotal)}</span></div>
+        {empaque.caja > 0 && <div className="pd-row"><span>Caja ({bowls.length})</span><span>{fmt(empaque.caja)}</span></div>}
+        {empaque.vaso > 0 && <div className="pd-row"><span>Vaso</span><span>{fmt(empaque.vaso)}</span></div>}
         <div className="pd-row"><span>Domicilio (centro)</span><span>{fmt(precios.domicilio)}</span></div>
         <div className="pd-row big"><span>Total estimado</span><span>{cuenta ? fmt(grand) : "—"}</span></div>
         <button type="button" className="pd-go" disabled={!cuenta} onClick={irAPago}>Continuar al pago</button>
@@ -448,7 +447,7 @@ export default function Menu() {
                 <div className="tb-mini">{[carb, resumir(toppings), resumir(proteins), bev].filter(Boolean).join(", ") || "Elige tus ingredientes"}</div>
                 <div className="tb-precio">{fmt(previewPrice)}</div>
               </div>
-              <div className="tb-desglose">{previewParts} = {fmt(previewPrice)}</div>
+              <div className="tb-desglose">{previewDesglose}</div>
               <ul className="tb-lista">
                 {[["Carbohidrato", carb], ["Toppings", resumir(toppings)], ["Proteína", resumir(proteins)]].map(([k, v]) => (
                   <li key={k} className={v ? "" : "falta"}><span>{k}</span><b>{v || "Por elegir"}</b></li>

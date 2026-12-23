@@ -424,7 +424,7 @@ export default function Pago() {
               <div key={i} style={{ marginBottom: ".4rem" }}>
                 <div className="srow">
                   <span className="sl">Bowl {i + 1} · {b.carb} · {b.prots.map(protName).join(", ")}{b.bev ? " · " + b.bev : ""}</span>
-                  <span className="sv">{fmt(calcBowlPrice(d, b.tops, b.prots, b.bev, tipoEntrega === "comer_aqui"))}</span>
+                  <span className="sv">{fmt(calcBowlPrice(d, b.tops, b.prots, b.bev, true))}</span>
                 </div>
                 {tipoEntrega !== "comer_aqui" && (
                 <div className="srow" style={{ opacity: .7, fontSize: ".75rem", paddingLeft: ".5rem" }}>

@@ -1,7 +1,7 @@
 // node --test src/data
 import { test } from "node:test";
 import assert from "node:assert";
-import { armarMenu, calcBowlPrice, calcBowlPriceBreakdown } from "./precios.js";
+import { armarMenu, calcBowlPrice, calcBowlPriceBreakdown, calcEmpaqueBowls } from "./precios.js";
 
 const datos = armarMenu({
   menu: [{ cat: "Frappes", items: [{ name: "Frappe mocca", price: 18000 }] }],
@@ -33,4 +33,15 @@ test("desglose del bowl suma el total mostrado", () => {
     vaso: 1000,
     total: 27000,
   });
+});
+
+test("desglose sin empaque muestra base de 13500 y empaque se calcula aparte", () => {
+  const sinEmpaque = calcBowlPriceBreakdown(datos, [], [], null, true);
+  assert.equal(sinEmpaque.total, 13500);
+  assert.equal(sinEmpaque.caja, 0);
+  assert.equal(sinEmpaque.vaso, 0);
+
+  const bowls = [{ tops: [], prots: ["Pollo"], bev: "Limonada" }, { tops: [], prots: ["Pollo"], bev: null }];
+  assert.deepEqual(calcEmpaqueBowls(datos, bowls), { caja: 2000, vaso: 1000, total: 3000 });
+  assert.deepEqual(calcEmpaqueBowls(datos, bowls, true), { caja: 0, vaso: 0, total: 0 });
 });

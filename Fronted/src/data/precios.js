@@ -33,3 +33,10 @@ export const calcBowlPriceBreakdown = ({ precios, proteinas }, tops = [], prots 
 };
 
 export const calcBowlPrice = (...args) => calcBowlPriceBreakdown(...args).total;
+
+export const calcEmpaqueBowls = ({ precios }, bowls = [], sinEmpaque = false) => {
+  if (sinEmpaque || !bowls.length) return { caja: 0, vaso: 0, total: 0 };
+  const caja = bowls.length * precios.caja;
+  const vaso = bowls.reduce((s, b) => s + (b.bev ? precios.vaso : 0), 0);
+  return { caja, vaso, total: caja + vaso };
+};
